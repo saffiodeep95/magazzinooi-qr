@@ -169,12 +169,13 @@
 
         {% if prodotti_sotto_soglia %}
         <div class="card-box p-3 mb-4 border-start border-4 border-warning" id="boxSottoSoglia">
-            <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-2" id="headerSottoSoglia">
                 <h6 class="fw-bold text-warning-emphasis m-0">
                     <i class="fa-solid fa-triangle-exclamation me-1"></i> Articoli sotto soglia minima ({{ prodotti_sotto_soglia|length }})
                 </h6>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleSottoSoglia">
-                    <i class="fa-solid fa-eye-slash me-1"></i> <span>Nascondi</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleSottoSoglia" onclick="toggleSottoSoglia()">
+                    <i class="fa-solid fa-eye-slash me-1" id="iconaSottoSoglia"></i>
+                    <span id="testoSottoSoglia">Nascondi</span>
                 </button>
             </div>
             <div class="d-flex flex-wrap gap-2" id="listaSottoSoglia">
@@ -313,50 +314,67 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-    document.addEventListener("DOMContentLoaded", function () {
-        // Nascondi / Mostra articoli sotto soglia minima
-        const btnToggleSottoSoglia = document.getElementById("btnToggleSottoSoglia");
-        const listaSottoSoglia = document.getElementById("listaSottoSoglia");
-        const STORAGE_KEY_SOTTO_SOGLIA = "omg_nascondi_sotto_soglia";
+    var STORAGE_KEY_SOTTO_SOGLIA = "omg_nascondi_sotto_soglia";
 
-        function applicaStatoSottoSoglia(nascosto) {
-            if (!listaSottoSoglia || !btnToggleSottoSoglia) return;
-            listaSottoSoglia.style.display = nascosto ? "none" : "flex";
-            const testoBtn = btnToggleSottoSoglia.querySelector("span");
-            const iconaBtn = btnToggleSottoSoglia.querySelector("i");
-            if (testoBtn) testoBtn.textContent = nascosto ? "Mostra" : "Nascondi";
-            if (iconaBtn) {
-                iconaBtn.className = nascosto ? "fa-solid fa-eye me-1" : "fa-solid fa-eye-slash me-1";
+    function applicaStatoSottoSoglia(nascosto) {
+        var lista = document.getElementById("listaSottoSoglia");
+        var testo = document.getElementById("testoSottoSoglia");
+        var icona = document.getElementById("iconaSottoSoglia");
+
+        if (lista) {
+            if (nascosto) {
+                lista.classList.remove("d-flex");
+                lista.style.setProperty("display", "none", "important");
+            } else {
+                lista.style.removeProperty("display");
+                if (!lista.classList.contains("d-flex")) {
+                    lista.classList.add("d-flex");
+                }
             }
         }
-
-        if (btnToggleSottoSoglia && listaSottoSoglia) {
-            const statoSalvato = localStorage.getItem(STORAGE_KEY_SOTTO_SOGLIA) === "1";
-            applicaStatoSottoSoglia(statoSalvato);
-
-            btnToggleSottoSoglia.addEventListener("click", function () {
-                const attualmenteNascosto = listaSottoSoglia.style.display === "none";
-                const nuovoStato = !attualmenteNascosto;
-                localStorage.setItem(STORAGE_KEY_SOTTO_SOGLIA, nuovoStato ? "1" : "0");
-                applicaStatoSottoSoglia(nuovoStato);
-            });
+        if (testo) {
+            testo.textContent = nascosto ? "Mostra" : "Nascondi";
         }
+        if (icona) {
+            icona.className = nascosto ? "fa-solid fa-eye me-1" : "fa-solid fa-eye-slash me-1";
+        }
+    }
+
+    function toggleSottoSoglia() {
+        var lista = document.getElementById("listaSottoSoglia");
+        var attualmenteNascosto = false;
+        if (lista) {
+            attualmenteNascosto = (lista.style.display === "none" || window.getComputedStyle(lista).display === "none");
+        }
+        var nuovoStato = !attualmenteNascosto;
+        try {
+            localStorage.setItem(STORAGE_KEY_SOTTO_SOGLIA, nuovoStato ? "1" : "0");
+        } catch (e) {}
+        applicaStatoSottoSoglia(nuovoStato);
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        var statoSalvato = false;
+        try {
+            statoSalvato = localStorage.getItem(STORAGE_KEY_SOTTO_SOGLIA) === "1";
+        } catch (e) {}
+        applicaStatoSottoSoglia(statoSalvato);
 
         // Ricerca istantanea articoli
-        const searchInput = document.getElementById("ricercaArticoli");
-        const btnPulisci = document.getElementById("btnPulisciRicerca");
-        const conteggioVisibili = document.getElementById("conteggioVisibili");
+        var searchInput = document.getElementById("ricercaArticoli");
+        var btnPulisci = document.getElementById("btnPulisciRicerca");
+        var conteggioVisibili = document.getElementById("conteggioVisibili");
 
         function filtraTabella() {
             if (!searchInput) return;
-            const query = searchInput.value.toLowerCase().trim();
-            const righe = document.querySelectorAll("#tabellaInventario tbody tr");
-            let visibili = 0;
+            var query = searchInput.value.toLowerCase().trim();
+            var righe = document.querySelectorAll("#tabellaInventario tbody tr");
+            var visibili = 0;
 
             righe.forEach(function (riga) {
                 if (riga.querySelector("td[colspan]")) return;
-                const testo = riga.textContent.toLowerCase();
-                const match = !query || testo.includes(query);
+                var testo = riga.textContent.toLowerCase();
+                var match = !query || testo.includes(query);
                 riga.style.display = match ? "" : "none";
                 if (match) visibili++;
             });
@@ -380,10 +398,10 @@
         }
 
         // Notifiche: lettura, eliminazione singola ed eliminazione totale
-        const badgeNotifiche = document.getElementById("badgeNotifiche");
-        const contenutoNotifiche = document.getElementById("contenutoNotifiche");
-        const btnSegnaLette = document.getElementById("btnSegnaLette");
-        const btnEliminaTutteNotifiche = document.getElementById("btnEliminaTutteNotifiche");
+        var badgeNotifiche = document.getElementById("badgeNotifiche");
+        var contenutoNotifiche = document.getElementById("contenutoNotifiche");
+        var btnSegnaLette = document.getElementById("btnSegnaLette");
+        var btnEliminaTutteNotifiche = document.getElementById("btnEliminaTutteNotifiche");
 
         function escapeHtml(str) {
             return String(str || "")
@@ -394,18 +412,18 @@
         }
 
         function eliminaNotifica(notificaId) {
-            fetch(/api/notifiche/elimina/${notificaId}, { method: "POST" })
-                .then(res => res.json())
-                .then(() => caricaNotifiche())
-                .catch(err => console.error("Errore eliminazione notifica:", err));
+            fetch("/api/notifiche/elimina/" + notificaId, { method: "POST" })
+                .then(function (res) { return res.json(); })
+                .then(function () { caricaNotifiche(); })
+                .catch(function (err) { console.error("Errore eliminazione notifica:", err); });
         }
 
         function caricaNotifiche() {
             fetch("{{ url_for('api_notifiche') }}")
-                .then(res => res.json())
-                .then(data => {
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
                     if (!Array.isArray(data)) return;
-                    const nonLette = data.filter(n => !n.letta).length;
+                    var nonLette = data.filter(function (n) { return !n.letta; }).length;
                     if (badgeNotifiche) {
                         if (nonLette > 0) {
                             badgeNotifiche.textContent = nonLette;
@@ -418,31 +436,31 @@
                         if (data.length === 0) {
                             contenutoNotifiche.innerHTML = '<div class="py-2 text-muted">Nessuna notifica</div>';
                         } else {
-                            contenutoNotifiche.innerHTML = data.map(n => `
-                                <div class="d-flex justify-content-between align-items-start gap-2 px-2 py-2 border-bottom ${n.letta ? 'opacity-75' : 'bg-light'}">
-                                    <a href="${escapeHtml(n.link || '#')}" class="text-decoration-none text-dark flex-grow-1 ${n.letta ? '' : 'fw-semibold'}">
-                                        <div>${escapeHtml(n.titolo)}</div>
-                                        <div class="text-muted small">${escapeHtml(n.messaggio)}</div>
-                                        <div class="text-muted" style="font-size: 0.72rem;">${escapeHtml(n.creato_il || '')}</div>
-                                    </a>
-                                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-elimina-singola-notifica" data-id="${n.id}" title="Elimina notifica">
-                                        <i class="fa-solid fa-trash-can" style="font-size: 0.75rem;"></i>
-                                    </button>
-                                </div>
-                            `).join("");
+                            contenutoNotifiche.innerHTML = data.map(function (n) {
+                                return '<div class="d-flex justify-content-between align-items-start gap-2 px-2 py-2 border-bottom ' + (n.letta ? 'opacity-75' : 'bg-light') + '">' +
+                                    '<a href="' + escapeHtml(n.link || '#') + '" class="text-decoration-none text-dark flex-grow-1 ' + (n.letta ? '' : 'fw-semibold') + '">' +
+                                        '<div>' + escapeHtml(n.titolo) + '</div>' +
+                                        '<div class="text-muted small">' + escapeHtml(n.messaggio) + '</div>' +
+                                        '<div class="text-muted" style="font-size: 0.72rem;">' + escapeHtml(n.creato_il || '') + '</div>' +
+                                    '</a>' +
+                                    '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-elimina-singola-notifica" data-id="' + n.id + '" title="Elimina notifica">' +
+                                        '<i class="fa-solid fa-trash-can" style="font-size: 0.75rem;"></i>' +
+                                    '</button>' +
+                                '</div>';
+                            }).join("");
 
-                            contenutoNotifiche.querySelectorAll(".btn-elimina-singola-notifica").forEach(btn => {
+                            contenutoNotifiche.querySelectorAll(".btn-elimina-singola-notifica").forEach(function (btn) {
                                 btn.addEventListener("click", function (e) {
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    const idNotifica = this.getAttribute("data-id");
+                                    var idNotifica = this.getAttribute("data-id");
                                     if (idNotifica) eliminaNotifica(idNotifica);
                                 });
                             });
                         }
                     }
                 })
-                .catch(err => console.error("Errore notifiche:", err));
+                .catch(function (err) { console.error("Errore notifiche:", err); });
         }
 
         if (btnSegnaLette) {
@@ -450,7 +468,7 @@
                 e.preventDefault();
                 e.stopPropagation();
                 fetch("{{ url_for('api_segna_lette') }}", { method: "POST" })
-                    .then(() => caricaNotifiche());
+                    .then(function () { caricaNotifiche(); });
             });
         }
 
@@ -459,7 +477,7 @@
                 e.preventDefault();
                 e.stopPropagation();
                 fetch("{{ url_for('api_elimina_tutte_notifiche') }}", { method: "POST" })
-                    .then(() => caricaNotifiche());
+                    .then(function () { caricaNotifiche(); });
             });
         }
 
