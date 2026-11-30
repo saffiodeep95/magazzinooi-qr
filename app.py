@@ -65,115 +65,9 @@ def parse_data_flessibile(data_str):
             continue
     return None
 
-def _get_hidden_assigned_set(username):
-    hidden_by_user = session.get("hidden_assigned_map") or {}
-    raw_list = hidden_by_user.get(username) or []
-    return set(str(x) for x in raw_list if x)
-
-def _save_hidden_assigned_set(username, key_set):
-    hidden_by_user = session.get("hidden_assigned_map") or {}
-    hidden_by_user[username] = sorted(list(set(str(x) for x in key_set if x)))
-    session["hidden_assigned_map"] = hidden_by_user
-    session.modified = True
-
 @app.context_processor
 def utility_processor():
-    username = (session.get('username') or '').strip()
-    is_admin = bool(session.get('is_admin'))
-    notifiche_utente = []
-    conteggio_non_lette = 0
-    assegnati_utente = []
-    assegnati_nascosti_count = 0
-    scadenze_imminenti_count = 0
-
-    if username and DATABASE_URL:
-        try:
-            oggi = datetime.now().date()
-            hidden_keys = _get_hidden_assigned_set(username)
-            conn = get_db_connection()
-            cur = conn.cursor()
-
-            cur.execute("""
-                SELECT id, titolo, messaggio, link, letta, creato_il
-                FROM notifiche
-                WHERE LOWER(TRIM(destinatario)) = LOWER(%s)
-                ORDER BY creato_il DESC
-                LIMIT 10;
-            """, (username,))
-            notifiche_utente = cur.fetchall()
-            conteggio_non_lette = sum(1 for n in notifiche_utente if not n.get('letta'))
-
-            raw_items = []
-
-            cur.execute("""
-                SELECT id, titolo, data_scadenza, priorita, ricorrenza, assegnato_a, 'Promemoria' AS origine, '/promemoria' AS url
-                FROM promemoria
-                WHERE COALESCE(completato, FALSE) = FALSE
-                  AND (LOWER(TRIM(COALESCE(assegnato_a, ''))) = LOWER(%s) OR LOWER(TRIM(COALESCE(assegnato_a, ''))) = 'tutti');
-            """, (username,))
-            for r in cur.fetchall():
-                dt_scad = parse_data_flessibile(r.get('data_scadenza'))
-                giorni = (dt_scad - oggi).days if dt_scad else None
-                r['giorni_alla_scadenza'] = giorni
-                r['chiave_item'] = f"promemoria_{r.get('id')}"
-                raw_items.append(r)
-
-            cur.execute("""
-                SELECT id, titolo, COALESCE(NULLIF(data_scadenza, ''), NULLIF(data_fine, ''), data_inizio) AS data_scadenza,
-                       sezione, utenti_visibili
-                FROM agenda
-                WHERE COALESCE(completato, FALSE) = FALSE
-                  AND (
-                      utenti_visibili ILIKE %s
-                      OR LOWER(TRIM(COALESCE(utenti_visibili, ''))) = 'tutti'
-                      OR LOWER(TRIM(COALESCE(creato_da, ''))) = LOWER(%s)
-                  );
-            """, (f"%{username}%", username))
-            for a in cur.fetchall():
-                sez = (a.get('sezione') or 'agenda').strip()
-                etichetta_sez = {'omd': 'OMD', 'lavori_interni': 'Lavori Interni'}.get(sez, 'Agenda')
-                dt_scad = parse_data_flessibile(a.get('data_scadenza'))
-                giorni = (dt_scad - oggi).days if dt_scad else None
-                raw_items.append({
-                    'id': a.get('id'),
-                    'chiave_item': f"agenda_{a.get('id')}",
-                    'titolo': a.get('titolo'),
-                    'data_scadenza': a.get('data_scadenza'),
-                    'priorita': None,
-                    'ricorrenza': None,
-                    'assegnato_a': a.get('utenti_visibili'),
-                    'origine': etichetta_sez,
-                    'url': f"/agenda?sezione={sez}",
-                    'giorni_alla_scadenza': giorni
-                })
-
-            cur.close()
-            conn.close()
-
-            for item in raw_items:
-                if item['chiave_item'] in hidden_keys:
-                    assegnati_nascosti_count += 1
-                    continue
-                if item['giorni_alla_scadenza'] is not None and item['giorni_alla_scadenza'] <= 2:
-                    scadenze_imminenti_count += 1
-                assegnati_utente.append(item)
-
-            assegnati_utente.sort(key=lambda item: (
-                item['giorni_alla_scadenza'] is None,
-                item['giorni_alla_scadenza'] if item['giorni_alla_scadenza'] is not None else 999999
-            ))
-        except Exception as e:
-            print(f"Errore context_processor notifiche/assegnazioni: {e}")
-
-    return dict(
-        parse_data_flessibile=parse_data_flessibile,
-        notifiche_utente=notifiche_utente,
-        conteggio_notifiche_non_lette=conteggio_non_lette,
-        assegnati_utente=assegnati_utente,
-        assegnati_nascosti_count=assegnati_nascosti_count,
-        scadenze_imminenti_count=scadenze_imminenti_count,
-        is_admin_session=is_admin
-    )
+    return dict(parse_data_flessibile=parse_data_flessibile)
 
 def init_db():
     if not DATABASE_URL:
@@ -491,7 +385,7 @@ def require_login():
 
 @app.route("/api/notifiche")
 def api_notifiche():
-    username = (session.get('username') or '').strip()
+    username = session.get('username')
     if not username:
         return jsonify([])
     conn = get_db_connection()
@@ -499,139 +393,49 @@ def api_notifiche():
     cur.execute("""
         SELECT id, titolo, messaggio, link, letta, creato_il 
         FROM notifiche 
-        WHERE LOWER(TRIM(destinatario)) = LOWER(%s) 
+        WHERE TRIM(destinatario) = %s 
         ORDER BY creato_il DESC LIMIT 15;
-    """, (username,))
+    """, (str(username).strip(),))
     notifiche = cur.fetchall()
     cur.close()
     conn.close()
     return jsonify(notifiche)
 
-@app.route("/cancella_notifica/<int:notifica_id>", methods=["POST", "GET"])
-@app.route("/api/notifiche/elimina/<int:notifica_id>", methods=["POST", "DELETE"])
-@app.route("/api/notifiche/apri/<int:notifica_id>", methods=["POST", "GET"])
-def cancella_notifica(notifica_id):
-    username = (session.get('username') or '').strip()
-    if not username:
-        if request.path.startswith("/api/"):
-            return jsonify({"status": "error"}), 401
-        return redirect(url_for('login'))
-
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        if session.get('is_admin'):
-            cur.execute("DELETE FROM notifiche WHERE id = %s;", (notifica_id,))
-        else:
-            cur.execute(
-                "DELETE FROM notifiche WHERE id = %s AND LOWER(TRIM(destinatario)) = LOWER(%s);",
-                (notifica_id, username)
-            )
-        conn.commit()
-        cur.close()
-        conn.close()
-        registra_log(f"Cancellata notifica ID {notifica_id}")
-    except Exception as e:
-        print(f"Errore cancellazione notifica {notifica_id}: {e}")
-
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.args.get("ajax") == "1":
-        return jsonify({"status": "ok", "id": notifica_id})
-
-    next_url = request.args.get("next") or request.form.get("next")
-    if next_url and next_url.startswith("/"):
-        return redirect(next_url)
-    return redirect(url_for('index'))
-
-@app.route("/cancella_tutte_notifiche", methods=["POST", "GET"])
 @app.route("/api/notifiche/segna_lette", methods=["POST"])
-def cancella_tutte_notifiche():
-    username = (session.get('username') or '').strip()
-    if not username:
-        if request.path.startswith("/api/"):
-            return jsonify({"status": "error"}), 401
-        return redirect(url_for('login'))
-
-    try:
+def api_segna_lette():
+    username = session.get('username')
+    if username:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("DELETE FROM notifiche WHERE LOWER(TRIM(destinatario)) = LOWER(%s);", (username,))
+        cur.execute("UPDATE notifiche SET letta = TRUE WHERE TRIM(destinatario) = %s;", (str(username).strip(),))
         conn.commit()
         cur.close()
         conn.close()
-        registra_log(f"Cancellate tutte le notifiche di {username}")
-    except Exception as e:
-        print(f"Errore cancellazione tutte notifiche: {e}")
+    return jsonify({"status": "ok"})
 
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.args.get("ajax") == "1":
-        return jsonify({"status": "ok"})
+@app.route("/api/notifiche/elimina/<int:notifica_id>", methods=["POST"])
+def api_elimina_notifica(notifica_id):
+    username = session.get('username')
+    if username:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("DELETE FROM notifiche WHERE id = %s AND TRIM(destinatario) = %s;", (notifica_id, str(username).strip()))
+        conn.commit()
+        cur.close()
+        conn.close()
+    return jsonify({"status": "ok"})
 
-    return redirect(url_for('index'))
-
-@app.route("/nascondi_assegnato", methods=["POST", "GET"])
-def nascondi_assegnato():
-    username = (session.get('username') or '').strip()
-    if not username:
-        return redirect(url_for('login'))
-
-    chiave = (request.form.get("chiave") or request.args.get("chiave") or "").strip()
-    if chiave:
-        hidden_set = _get_hidden_assigned_set(username)
-        hidden_set.add(chiave)
-        _save_hidden_assigned_set(username, hidden_set)
-    return redirect(url_for('index'))
-
-@app.route("/nascondi_tutti_assegnati", methods=["POST", "GET"])
-def nascondi_tutti_assegnati():
-    username = (session.get('username') or '').strip()
-    if not username:
-        return redirect(url_for('login'))
-
-    chiavi_form = request.form.getlist("chiavi[]")
-    hidden_set = _get_hidden_assigned_set(username)
-
-    if chiavi_form:
-        for k in chiavi_form:
-            if k:
-                hidden_set.add(str(k).strip())
-    elif DATABASE_URL:
-        try:
-            conn = get_db_connection()
-            cur = conn.cursor()
-            cur.execute("""
-                SELECT id FROM promemoria
-                WHERE COALESCE(completato, FALSE) = FALSE
-                  AND (LOWER(TRIM(COALESCE(assegnato_a, ''))) = LOWER(%s) OR LOWER(TRIM(COALESCE(assegnato_a, ''))) = 'tutti');
-            """, (username,))
-            for r in cur.fetchall():
-                hidden_set.add(f"promemoria_{r.get('id')}")
-
-            cur.execute("""
-                SELECT id FROM agenda
-                WHERE COALESCE(completato, FALSE) = FALSE
-                  AND (
-                      utenti_visibili ILIKE %s
-                      OR LOWER(TRIM(COALESCE(utenti_visibili, ''))) = 'tutti'
-                      OR LOWER(TRIM(COALESCE(creato_da, ''))) = LOWER(%s)
-                  );
-            """, (f"%{username}%", username))
-            for a in cur.fetchall():
-                hidden_set.add(f"agenda_{a.get('id')}")
-            cur.close()
-            conn.close()
-        except Exception as e:
-            print(f"Errore nascondi_tutti_assegnati: {e}")
-
-    _save_hidden_assigned_set(username, hidden_set)
-    return redirect(url_for('index'))
-
-@app.route("/ripristina_assegnati", methods=["POST", "GET"])
-def ripristina_assegnati():
-    username = (session.get('username') or '').strip()
-    if not username:
-        return redirect(url_for('login'))
-
-    _save_hidden_assigned_set(username, set())
-    return redirect(url_for('index'))
+@app.route("/api/notifiche/elimina_tutte", methods=["POST"])
+def api_elimina_tutte_notifiche():
+    username = session.get('username')
+    if username:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("DELETE FROM notifiche WHERE TRIM(destinatario) = %s;", (str(username).strip(),))
+        conn.commit()
+        cur.close()
+        conn.close()
+    return jsonify({"status": "ok"})
 
 @app.route("/")
 @app.route("/index")
@@ -1339,6 +1143,7 @@ def qr_scaffale():
     conn.close()
     return render_template("qr_scaffale.html", prodotti=prodotti, ubicazione=ubicazione)
 
+# --- CAMBI SERIE & API ULTIMA BOTTIGLIA ---
 def ricalcola_catena_cambi(cur, forno, linea):
     try:
         cur.execute("""
@@ -1624,6 +1429,7 @@ def stampa_selezionati_cambi_serie():
     
     return render_template("stampa_cambi_serie.html", record_serie=record_selezionati)
 
+# --- REPORT ORE & STATISTICHE ---
 @app.route("/report_ore")
 @app.route("/report_ore.html")
 def report_ore():
@@ -1723,6 +1529,7 @@ def report_ore():
                            chart_tipi_labels=chart_tipi_labels,
                            chart_tipi_values=chart_tipi_values)
 
+# --- RICHIESTE INTERVENTO MANUTENZIONE OFFICINA ---
 @app.route("/richieste_manutenzione", methods=["GET", "POST"])
 @app.route("/richieste_manutenzione.html", methods=["GET", "POST"])
 def richieste_manutenzione():
@@ -2016,8 +1823,8 @@ def promemoria():
         
         if titolo:
             cur.execute("""
-                INSERT INTO promemoria (titolo, descrizione, data_scadenza, priorita, ricorrenza, assegnato_a, completato)
-                VALUES (%s, %s, %s, %s, %s, %s, FALSE);
+                INSERT INTO promemoria (titolo, descrizione, data_scadenza, priorita, ricorrenza, assegnato_a)
+                VALUES (%s, %s, %s, %s, %s, %s);
             """, (titolo, descrizione, data_scadenza, priorita, ricorrenza, assegnato_a))
             conn.commit()
             
@@ -2040,75 +1847,22 @@ def promemoria():
     lista_utenti = cur.fetchall()
 
     if is_admin or puo_assegnare:
-        cur.execute("SELECT * FROM promemoria ORDER BY COALESCE(completato, FALSE) ASC, data_scadenza ASC NULLS LAST, id DESC;")
+        cur.execute("SELECT * FROM promemoria ORDER BY completato ASC, data_scadenza ASC;")
     else:
         cur.execute("""
             SELECT * FROM promemoria 
             WHERE assegnato_a = %s OR assegnato_a IS NULL OR assegnato_a = '' 
-            ORDER BY COALESCE(completato, FALSE) ASC, data_scadenza ASC NULLS LAST, id DESC;
+            ORDER BY completato ASC, data_scadenza ASC;
         """, (username_corrente,))
 
     lista_promemoria = cur.fetchall()
     cur.close()
     conn.close()
-
-    oggi = datetime.now().date()
-    for p in lista_promemoria:
-        is_comp = bool(p.get('completato'))
-        p['completato'] = is_comp
-        dt_scad = parse_data_flessibile(p.get('data_scadenza'))
-        if not is_comp and dt_scad:
-            p['giorni_alla_scadenza'] = (dt_scad - oggi).days
-        else:
-            p['giorni_alla_scadenza'] = None
     
     return render_template("promemoria.html", 
                            promemoria=lista_promemoria, 
                            lista_utenti=lista_utenti, 
                            puo_assegnare=True)
-
-@app.route("/modifica_promemoria/<int:promemoria_id>", methods=["POST"])
-def modifica_promemoria(promemoria_id):
-    if not (session.get('is_admin') or session.get('puo_vedere_promemoria', 1)):
-        flash("Accesso non autorizzato.", "error")
-        return redirect(url_for('index'))
-
-    titolo = (request.form.get("titolo") or "").strip()
-    descrizione = (request.form.get("descrizione") or "").strip()
-    data_scadenza = (request.form.get("data_scadenza") or "").strip()
-    priorita = (request.form.get("priorita") or "Media").strip()
-    ricorrenza = (request.form.get("ricorrenza") or "Nessuna").strip()
-    assegnato_a = (request.form.get("assegnato_a") or session.get('username') or "").strip()
-    completato = True if request.form.get("completato") else False
-
-    if not titolo:
-        flash("Il titolo del promemoria è obbligatorio.", "error")
-        return redirect(url_for("promemoria"))
-
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("""
-            UPDATE promemoria
-            SET titolo = %s,
-                descrizione = %s,
-                data_scadenza = %s,
-                priorita = %s,
-                ricorrenza = %s,
-                assegnato_a = %s,
-                completato = %s
-            WHERE id = %s;
-        """, (titolo, descrizione, data_scadenza, priorita, ricorrenza, assegnato_a, completato, promemoria_id))
-        conn.commit()
-        cur.close()
-        conn.close()
-
-        registra_log(f"Modificato promemoria ID {promemoria_id}: {titolo}")
-        flash("Promemoria aggiornato con successo!", "success")
-    except Exception as e:
-        flash(f"Errore durante la modifica del promemoria: {e}", "error")
-
-    return redirect(url_for("promemoria"))
 
 @app.route("/completa_promemoria/<int:promemoria_id>", methods=["POST"])
 def completa_promemoria(promemoria_id):
@@ -2118,33 +1872,29 @@ def completa_promemoria(promemoria_id):
     p = cur.fetchone()
     
     if p:
-        ricorrenza_raw = (p.get('ricorrenza') or 'Nessuna').strip()
-        ricorrenza_norm = " ".join(ricorrenza_raw.lower().split())
-        dt_scadenza = parse_data_flessibile(p.get('data_scadenza'))
+        ricorrenza = p.get('ricorrenza', 'Nessuna')
+        data_attuale_str = p.get('data_scadenza')
         
-        if ricorrenza_norm not in ('', 'nessuna', 'none') and dt_scadenza:
+        if ricorrenza and ricorrenza != 'Nessuna' and data_attuale_str:
             try:
-                if ricorrenza_norm in ('giorno', 'giornaliera', '1 giorno'):
+                dt_scadenza = datetime.strptime(data_attuale_str, '%Y-%m-%d')
+                
+                if ricorrenza == 'Giorno':
                     nuova_dt = dt_scadenza + timedelta(days=1)
-                elif ricorrenza_norm in ('15 giorni', 'quindicinale', 'ogni 15 giorni'):
-                    nuova_dt = dt_scadenza + timedelta(days=15)
-                elif ricorrenza_norm in ('settimana', 'settimanale', '1 settimana', '7 giorni'):
+                elif ricorrenza == 'Settimana':
                     nuova_dt = dt_scadenza + timedelta(weeks=1)
-                elif ricorrenza_norm in ('mese', 'mensile', '1 mese'):
+                elif ricorrenza == 'Mese':
                     anno = dt_scadenza.year + (dt_scadenza.month // 12)
                     mese = (dt_scadenza.month % 12) + 1
                     giorno = min(dt_scadenza.day, 28)
                     nuova_dt = dt_scadenza.replace(year=anno, month=mese, day=giorno)
-                elif ricorrenza_norm in ('6 mesi', 'semestrale', 'ogni 6 mesi'):
+                elif ricorrenza == '6 Mesi':
                     anno = dt_scadenza.year + ((dt_scadenza.month + 5) // 12)
                     mese = ((dt_scadenza.month + 5) % 12) + 1
                     giorno = min(dt_scadenza.day, 28)
                     nuova_dt = dt_scadenza.replace(year=anno, month=mese, day=giorno)
-                elif ricorrenza_norm in ('anno', 'annuale', '1 anno'):
-                    try:
-                        nuova_dt = dt_scadenza.replace(year=dt_scadenza.year + 1)
-                    except ValueError:
-                        nuova_dt = dt_scadenza.replace(year=dt_scadenza.year + 1, day=28)
+                elif ricorrenza == 'Anno':
+                    nuova_dt = dt_scadenza.replace(year=dt_scadenza.year + 1)
                 else:
                     nuova_dt = dt_scadenza
                 
@@ -2156,13 +1906,13 @@ def completa_promemoria(promemoria_id):
                     WHERE id = %s;
                 """, (nuova_data_str, promemoria_id))
                 
-                registra_log(f"Avanzata scadenza promemoria '{p['titolo']}' al {nuova_data_str} ({ricorrenza_raw})")
+                registra_log(f"Avanzata scadenza promemoria '{p['titolo']}' al {nuova_data_str} ({ricorrenza})")
                 flash(f"Promemoria completato! Prossima scadenza impostata al {nuova_data_str}.", "success")
                 
             except Exception as e:
-                cur.execute("UPDATE promemoria SET completato = NOT COALESCE(completato, FALSE) WHERE id = %s;", (promemoria_id,))
+                cur.execute("UPDATE promemoria SET completato = NOT completato WHERE id = %s;", (promemoria_id,))
         else:
-            cur.execute("UPDATE promemoria SET completato = NOT COALESCE(completato, FALSE) WHERE id = %s;", (promemoria_id,))
+            cur.execute("UPDATE promemoria SET completato = NOT completato WHERE id = %s;", (promemoria_id,))
             
         conn.commit()
     
@@ -2182,6 +1932,7 @@ def elimina_promemoria(promemoria_id):
     flash("Promemoria eliminato.", "success")
     return redirect(url_for("promemoria"))
 
+# --- FORNITORI ---
 @app.route("/fornitori", methods=["GET", "POST"])
 @app.route("/fornitori.html", methods=["GET", "POST"])
 def fornitori():
@@ -2429,8 +2180,8 @@ def importa_intelligente():
                     """, (settore, indirizzo, telefono, email, current_fornitore_id))
                 else:
                     cur.execute("""
-                        INSERT INTO fornitori (nome_azienda, settore_note, indirizzo, p_iva, telefono, email)
-                        VALUES (%s, %s, %s, '', %s, %s)
+                        INSERT INTO fornitori (nome_azienda, settore_note, indirizzo, telefono, email)
+                        VALUES (%s, %s, %s, %s, %s)
                         RETURNING id;
                     """, (nome_azienda, settore, indirizzo, telefono, email))
                     res = cur.fetchone()
