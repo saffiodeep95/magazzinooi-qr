@@ -1,290 +1,278 @@
-<!DOCTYPE html>
+[10:01, 30/11/2026] Marco Pavan: <!DOCTYPE html>
 <html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestionale OMG - Promemoria</title>
+    <title>Gestionale OMG - Home & Magazzino</title>
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        .riga-scadenza-imminente {
+        body { background-color: #f4f6f9; }
+        .navbar { background-color: #1a252f !important; }
+        .card-dash { border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); transition: transform 0.2s; }
+        .card-dash:hover { transform: translateY(-3px); }
+      …
+[10:13, 30/11/2026] Marco Pavan: <!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestionale OMG - Promemoria</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f4f6f9; }
+        .navbar { background-color: #1a252f !important; }
+        .card-box { border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); background: #ffffff; }
+        .riga-scadenza-rossa {
             background-color: #f8d7da !important;
-            box-shadow: inset 4px 0 0 #dc3545;
+            border-left: 5px solid #dc3545 !important;
         }
-        .riga-scadenza-imminente > td {
-            background-color: #f8d7da !important;
+        .riga-scadenza-rossa td {
+            background-color: transparent !important;
             color: #58151c;
         }
     </style>
 </head>
-<body class="bg-light">
+<body>
 
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4 shadow-sm">
-        <div class="container-fluid">
-            <a class="navbar-brand fw-bold" href="/index"><i class="fas fa-boxes me-2"></i>Gestionale OMG</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 sticky-top shadow-sm py-2">
+        <div class="container-fluid px-3">
+            <a class="navbar-brand fw-bold fs-6 text-white" href="{{ url_for('index') }}">
+                <i class="fa-solid fa-boxes-stacked me-2 text-primary"></i>Gestionale OMG
+            </a>
+            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item"><a class="nav-link" href="/index"><i class="fas fa-home me-1"></i>Home</a></li>
-                    <li class="nav-item"><a class="nav-link" href="/agenda?sezione=omd"><i class="fas fa-tasks me-1"></i>OMD</a></li>
-                    <li class="nav-item"><a class="nav-link" href="/agenda?sezione=lavori_interni"><i class="fas fa-tools me-1"></i>Lavori Interni</a></li>
-                    <li class="nav-item"><a class="nav-link active" href="/promemoria"><i class="fas fa-calendar-alt me-1"></i>Agenda / Promemoria</a></li>
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 small">
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('index') }}"><i class="fa-solid fa-house me-1"></i> Dashboard</a></li>
+                    {% if session.get('is_admin') or session.get('puo_vedere_pesante', 1) %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('magazzino_pesante') }}"><i class="fa-solid fa-weight-hanging me-1"></i> Mag. Pesante</a></li>
+                    {% endif %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('nastri') }}"><i class="fa-solid fa-tape me-1"></i> Nastri & Tappeti</a></li>
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('cambi_serie') }}"><i class="fa-solid fa-rotate me-1"></i> Cambi Serie</a></li>
+                    {% if session.get('is_admin') or session.get('puo_vedere_manutenzione', 1) %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('richieste_manutenzione') }}"><i class="fa-solid fa-wrench me-1"></i> Officina</a></li>
+                    {% endif %}
+                    {% if session.get('is_admin') or session.get('puo_vedere_manutenzioni_esterne', 1) %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('manutenzioni') }}"><i class="fa-solid fa-truck-fast me-1"></i> Esterne</a></li>
+                    {% endif %}
+                    {% if session.get('is_admin') or session.get('puo_vedere_promemoria', 1) %}
+                    <li class="nav-item"><a class="nav-link active fw-semibold text-white" href="{{ url_for('promemoria') }}"><i class="fa-solid fa-note-sticky me-1"></i> Promemoria</a></li>
+                    {% endif %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('agenda') }}"><i class="fa-solid fa-calendar-days me-1"></i> Agenda</a></li>
+                    {% if session.get('is_admin') or session.get('puo_gestire_fornitori', 1) %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('fornitori') }}"><i class="fa-solid fa-building me-1"></i> Fornitori</a></li>
+                    {% endif %}
+                    {% if session.get('is_admin') or session.get('puo_gestire_documenti', 1) %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('documenti') }}"><i class="fa-solid fa-folder-open me-1"></i> Documenti</a></li>
+                    {% endif %}
+                    {% if session.get('is_admin') or session.get('puo_vedere_report_ore', 1) %}
+                    <li class="nav-item"><a class="nav-link text-white-50" href="{{ url_for('report_ore') }}"><i class="fa-solid fa-chart-column me-1"></i> Report</a></li>
+                    {% endif %}
+                    {% if session.get('is_admin') %}
+                    <li class="nav-item"><a class="nav-link text-warning" href="{{ url_for('admin_utenti') }}"><i class="fa-solid fa-user-gear me-1"></i> Admin</a></li>
+                    {% endif %}
                 </ul>
                 <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link text-white" href="/logout"><i class="fas fa-sign-out-alt me-1"></i>Esci</a>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle fw-semibold small text-white" href="#" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-circle-user me-1"></i> {{ session.get('username') }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                            <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket me-2"></i> Logout</a></li>
+                        </ul>
                     </li>
                 </ul>
             </div>
         </div>
     </nav>
 
-    <div class="container-fluid px-4">
+    <div class="container-fluid px-4 py-2">
         {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, message in messages %}
-              <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-              </div>
-            {% endfor %}
-          {% endif %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show shadow-sm" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
         {% endwith %}
 
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-            <h2 class="text-dark fw-bold mb-0"><i class="fas fa-calendar-alt me-2"></i>Memoria & Scadenze</h2>
-            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
-                <i class="fas fa-exclamation-circle me-1"></i>Evidenziazione rossa entro 2 giorni dalla scadenza
-            </span>
-        </div>
-
-        <!-- Form Aggiunta Promemoria -->
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white fw-bold py-3">Nuovo Promemoria</div>
-            <div class="card-body">
-                <form method="POST" action="/promemoria" class="row g-3">
-                    <div class="col-md-3">
-                        <label class="form-label">Titolo</label>
-                        <input type="text" class="form-control" name="titolo" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">Data Scadenza</label>
-                        <input type="date" class="form-control" name="data_scadenza">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Priorità</label>
-                        <select class="form-select" name="priorita">
-                            <option value="Bassa">Bassa</option>
-                            <option value="Media" selected>Media</option>
-                            <option value="Alta">Alta</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Ricorrenza</label>
-                        <select class="form-select" name="ricorrenza">
-                            <option value="Nessuna" selected>Nessuna</option>
-                            <option value="15 Giorni">15 Giorni</option>
-                            <option value="Giorno">Giorno</option>
-                            <option value="Settimana">Settimana</option>
-                            <option value="Mese">Mese</option>
-                            <option value="6 Mesi">6 Mesi</option>
-                            <option value="Anno">Anno</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Assegnato A</label>
-                        <select class="form-select" name="assegnato_a">
-                            {% for u in lista_utenti %}
-                            <option value="{{ u.username }}">{{ u.username }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">Descrizione</label>
-                        <textarea class="form-control" name="descrizione" rows="2"></textarea>
-                    </div>
-                    <div class="col-12">
-                        <button type="submit" class="btn btn-primary"><i class="fas fa-plus me-1"></i>Aggiungi Promemoria</button>
-                    </div>
-                </form>
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <h3 class="fw-bold m-0 text-dark"><i class="fa-solid fa-note-sticky me-2 text-primary"></i>Promemoria e Scadenze</h3>
+                <small class="text-muted">Oggi: <strong>{{ oggi }}</strong> — Le attività scadute o in scadenza oggi sono evidenziate in rosso.</small>
             </div>
+            <button class="btn btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#modalNuovoPromemoria">
+                <i class="fa-solid fa-plus me-1"></i> Nuovo Promemoria
+            </button>
         </div>
 
-        <!-- Tabella Lista Promemoria -->
-        <div class="card shadow-sm border-0 mb-5">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0 align-middle">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>Stato</th>
-                                <th>Titolo</th>
-                                <th>Descrizione</th>
-                                <th>Scadenza</th>
-                                <th>Priorità</th>
-                                <th>Ricorrenza</th>
-                                <th>Assegnato A</th>
-                                <th>Azioni</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+        <div class="card-box p-3">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tabellaPromemoria">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Stato</th>
+                            <th>Titolo & Descrizione</th>
+                            <th>Scadenza</th>
+                            <th>Priorità</th>
+                            <th>Ricorrenza</th>
+                            <th>Assegnato a</th>
+                            <th class="text-end">Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if promemoria %}
                             {% for p in promemoria %}
-                            {% set giorni = p.giorni_alla_scadenza if p.giorni_alla_scadenza is defined else none %}
-                            {% set scadenza_rossa = (not p.completato) and (giorni is not none) and (giorni <= 2) %}
-                            <tr class="{% if p.completato %}table-success text-decoration-line-through{% elif scadenza_rossa %}riga-scadenza-imminente{% endif %}">
+                            {% set dt_parsed = parse_data_flessibile(p.data_scadenza) %}
+                            {% set oggi_parsed = parse_data_flessibile(oggi) %}
+                            {% set in_scadenza_rossa = (not p.completato) and (p.in_scadenza or (dt_parsed and oggi_parsed and dt_parsed <= oggi_parsed)) %}
+                            <tr class="{% if in_scadenza_rossa %}riga-scadenza-rossa{% elif p.completato %}table-success opacity-75{% endif %}">
                                 <td>
-                                    <form action="/completa_promemoria/{{ p.id }}" method="POST" class="d-inline">
-                                        <button type="submit" class="btn btn-sm btn-{{ 'success' if p.completato else ('danger' if scadenza_rossa else 'outline-secondary') }}" title="{{ 'Riattiva' if p.completato else 'Completa' }}">
-                                            <i class="fas fa-check"></i>
-                                        </button>
-                                    </form>
-                                </td>
-                                <td class="fw-bold">{{ p.titolo }}</td>
-                                <td>{{ p.descrizione }}</td>
-                                <td>
-                                    <div>{{ p.data_scadenza or '-' }}</div>
-                                    {% if scadenza_rossa %}
-                                        <span class="badge bg-danger mt-1">
-                                            <i class="fas fa-bell me-1"></i>
-                                            {% if giorni < 0 %}Scaduto da {{ -giorni }} {{ 'giorno' if -giorni == 1 else 'giorni' }}
-                                            {% elif giorni == 0 %}Scade oggi
-                                            {% elif giorni == 1 %}Scade domani
-                                            {% else %}Scade tra 2 giorni
-                                            {% endif %}
-                                        </span>
+                                    {% if p.completato %}
+                                        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Completato</span>
+                                    {% elif in_scadenza_rossa %}
+                                        <span class="badge bg-danger"><i class="fa-solid fa-fire me-1"></i>In Scadenza / Scaduto</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary"><i class="fa-solid fa-clock me-1"></i>Attivo</span>
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <span class="badge bg-{{ 'danger' if p.priorita == 'Alta' else ('warning text-dark' if p.priorita == 'Media' else 'secondary') }}">
-                                        {{ p.priorita }}
-                                    </span>
+                                    <div class="fw-bold {% if in_scadenza_rossa %}text-danger{% elif p.completato %}text-decoration-line-through text-muted{% else %}text-dark{% endif %}">
+                                        {{ p.titolo }}
+                                    </div>
+                                    {% if p.descrizione %}
+                                        <div class="small {% if in_scadenza_rossa %}text-danger-emphasis{% else %}text-muted{% endif %}">{{ p.descrizione }}</div>
+                                    {% endif %}
                                 </td>
-                                <td>{{ p.ricorrenza }}</td>
-                                <td>{{ p.assegnato_a }}</td>
-                                <td class="text-nowrap">
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-primary me-1 btn-modifica-promemoria"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#modalModificaPromemoria"
-                                            data-id="{{ p.id }}"
-                                            data-titolo="{{ p.titolo|e }}"
-                                            data-descrizione="{{ (p.descrizione or '')|e }}"
-                                            data-scadenza="{{ (p.data_scadenza or '')|e }}"
-                                            data-priorita="{{ (p.priorita or 'Media')|e }}"
-                                            data-ricorrenza="{{ (p.ricorrenza or 'Nessuna')|e }}"
-                                            data-assegnato="{{ (p.assegnato_a or '')|e }}"
-                                            data-completato="{{ '1' if p.completato else '0' }}"
-                                            title="Modifica">
-                                        <i class="fas fa-edit"></i>
-                                    </button>
-                                    <form action="/elimina_promemoria/{{ p.id }}" method="POST" class="d-inline" onsubmit="return confirm('Eliminare questo promemoria?');">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="fas fa-trash-alt"></i></button>
-                                    </form>
+                                <td>
+                                    {% if p.data_scadenza %}
+                                        <span class="fw-bold {% if in_scadenza_rossa %}text-danger fs-6{% else %}text-dark{% endif %}">
+                                            <i class="fa-regular fa-calendar me-1"></i>{{ p.data_scadenza }}
+                                        </span>
+                                    {% else %}
+                                        <span class="text-muted small">-</span>
+                                    {% endif %}
                                 </td>
-                            </tr>
-                            {% else %}
-                            <tr>
-                                <td colspan="8" class="text-center py-4 text-muted">Nessun promemoria presente.</td>
+                                <td>
+                                    {% set prio = p.priorita or 'Media' %}
+                                    {% if prio == 'Alta' or prio == 'Urgente' %}
+                                        <span class="badge bg-danger">{{ prio }}</span>
+                                    {% elif prio == 'Media' %}
+                                        <span class="badge bg-warning text-dark">{{ prio }}</span>
+                                    {% else %}
+                                        <span class="badge bg-info text-dark">{{ prio }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if p.ricorrenza and p.ricorrenza != 'Nessuna' %}
+                                        <span class="badge bg-light text-dark border"><i class="fa-solid fa-repeat me-1"></i>{{ p.ricorrenza }}</span>
+                                    {% else %}
+                                        <span class="text-muted small">Nessuna</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="small fw-semibold"><i class="fa-solid fa-user me-1 text-muted"></i>{{ p.assegnato_a or 'Tutti' }}</span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <form action="{{ url_for('completa_promemoria', promemoria_id=p.id) }}" method="POST" class="d-inline">
+                                            <button type="submit" class="btn btn-sm {% if p.completato %}btn-outline-secondary{% else %}btn-success{% endif %}" title="{% if p.completato %}Riapri{% else %}Completa{% endif %}">
+                                                <i class="fa-solid {% if p.completato %}fa-rotate-left{% else %}fa-check{% endif %}"></i>
+                                            </button>
+                                        </form>
+                                        <form action="{{ url_for('elimina_promemoria', promemoria_id=p.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Eliminare questo promemoria?');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                             {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+                        {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">Nessun promemoria presente.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <!-- Modale Modifica Promemoria -->
-    <div class="modal fade" id="modalModificaPromemoria" tabindex="-1" aria-labelledby="modalModificaPromemoriaLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
+    <!-- Modal Nuovo Promemoria -->
+    <div class="modal fade" id="modalNuovoPromemoria" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
             <div class="modal-content">
-                <form id="formModificaPromemoria" method="POST" action="">
+                <form action="{{ url_for('promemoria') }}" method="POST">
                     <div class="modal-header">
-                        <h5 class="modal-title fw-bold" id="modalModificaPromemoriaLabel">
-                            <i class="fas fa-edit me-2 text-primary"></i>Modifica Promemoria
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                        <h5 class="modal-title fw-bold"><i class="fa-solid fa-plus-circle me-2 text-primary"></i>Nuovo Promemoria</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
-                    <div class="modal-body row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label">Titolo</label>
-                            <input type="text" class="form-control" name="titolo" id="edit_titolo" required>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Titolo *</label>
+                            <input type="text" class="form-control" name="titolo" required placeholder="Es. Controllo olio compressore">
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Data Scadenza</label>
-                            <input type="date" class="form-control" name="data_scadenza" id="edit_scadenza">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Descrizione</label>
+                            <textarea class="form-control" name="descrizione" rows="2" placeholder="Dettagli aggiuntivi..."></textarea>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Priorità</label>
-                            <select class="form-select" name="priorita" id="edit_priorita">
-                                <option value="Bassa">Bassa</option>
-                                <option value="Media">Media</option>
-                                <option value="Alta">Alta</option>
-                            </select>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Data Scadenza</label>
+                                <input type="date" class="form-control" name="data_scadenza" value="{{ oggi }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Priorità</label>
+                                <select class="form-select" name="priorita">
+                                    <option value="Bassa">Bassa</option>
+                                    <option value="Media" selected>Media</option>
+                                    <option value="Alta">Alta</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Ricorrenza</label>
-                            <select class="form-select" name="ricorrenza" id="edit_ricorrenza">
-                                <option value="Nessuna">Nessuna</option>
-                                <option value="15 Giorni">15 Giorni</option>
-                                <option value="Giorno">Giorno</option>
-                                <option value="Settimana">Settimana</option>
-                                <option value="Mese">Mese</option>
-                                <option value="6 Mesi">6 Mesi</option>
-                                <option value="Anno">Anno</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Assegnato A</label>
-                            <select class="form-select" name="assegnato_a" id="edit_assegnato">
-                                {% for u in lista_utenti %}
-                                <option value="{{ u.username }}">{{ u.username }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label">Descrizione</label>
-                            <textarea class="form-control" name="descrizione" id="edit_descrizione" rows="3"></textarea>
-                        </div>
-                        <div class="col-12">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="completato" value="1" id="edit_completato">
-                                <label class="form-check-label" for="edit_completato">
-                                    Segna come completato
-                                </label>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Ricorrenza</label>
+                                <select class="form-select" name="ricorrenza">
+                                    <option value="Nessuna" selected>Nessuna</option>
+                                    <option value="Giorno">Giorno</option>
+                                    <option value="Settimana">Settimana</option>
+                                    <option value="Mese">Mese</option>
+                                    <option value="6 Mesi">6 Mesi</option>
+                                    <option value="Anno">Anno</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Assegnato a</label>
+                                <select class="form-select" name="assegnato_a">
+                                    <option value="{{ session.get('username') }}" selected>{{ session.get('username') }}</option>
+                                    {% for u in lista_utenti %}
+                                        {% if u.username != session.get('username') %}
+                                            <option value="{{ u.username }}">{{ u.username }}</option>
+                                        {% endif %}
+                                    {% endfor %}
+                                </select>
                             </div>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
-                        <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Salva Modifiche</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save me-1"></i> Salva</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        document.querySelectorAll('.btn-modifica-promemoria').forEach(btn => {
-            btn.addEventListener('click', function () {
-                const id = this.dataset.id;
-                document.getElementById('formModificaPromemoria').action = /modifica_promemoria/${id};
-                document.getElementById('edit_titolo').value = this.dataset.titolo || '';
-                document.getElementById('edit_descrizione').value = this.dataset.descrizione || '';
-                document.getElementById('edit_scadenza').value = this.dataset.scadenza || '';
-                document.getElementById('edit_priorita').value = this.dataset.priorita || 'Media';
-                document.getElementById('edit_ricorrenza').value = this.dataset.ricorrenza || 'Nessuna';
-                document.getElementById('edit_assegnato').value = this.dataset.assegnato || '';
-                document.getElementById('edit_completato').checked = this.dataset.completato === '1';
-            });
-        });
-    </script>
 </body>
 </html>
