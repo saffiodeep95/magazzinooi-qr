@@ -889,6 +889,31 @@ def manda_manutenzione_nastro(nastro_id):
         flash(f"Errore manutenzione nastro: {e}", "error")
     return redirect(url_for("nastri"))
 
+@app.route("/rientra_manutenzione_nastro/<int:nastro_id>", methods=["POST"])
+def rientra_manutenzione_nastro(nastro_id):
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM nastri WHERE id = %s;", (nastro_id,))
+        nastro = cur.fetchone()
+        if nastro:
+            note_extra = request.form.get("note_rientro", "").strip()
+            cur.execute("UPDATE nastri SET tappeto_presente = TRUE WHERE id = %s;", (nastro_id,))
+            conn.commit()
+            testo_log = f"Rientrato da manutenzione nastro {nastro.get('numero') or nastro_id} ({nastro.get('sezione_impianto') or ''})"
+            if note_extra:
+                testo_log += f" - Note: {note_extra}"
+            registra_log(testo_log)
+            flash("Rientro nastro da manutenzione registrato con successo!", "success")
+        else:
+            flash("Nastro non trovato.", "error")
+        cur.close()
+        conn.close()
+    except Exception as e:
+        print(f"Errore rientro manutenzione nastro: {e}")
+        flash(f"Errore rientro manutenzione nastro: {e}", "error")
+    return redirect(url_for("nastri"))
+
 @app.route("/agenda", methods=["GET", "POST"])
 @app.route("/agenda.html", methods=["GET", "POST"])
 def agenda():
