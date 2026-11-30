@@ -100,6 +100,7 @@ def utility_processor():
                 dt_scad = parse_data_flessibile(r.get('data_scadenza'))
                 giorni = (dt_scad - oggi).days if dt_scad else None
                 r['giorni_alla_scadenza'] = giorni
+                r['chiave_item'] = f"promemoria_{r.get('id')}"
                 if giorni is not None and giorni <= 2:
                     scadenze_imminenti_count += 1
                 assegnati_utente.append(r)
@@ -124,6 +125,7 @@ def utility_processor():
                     scadenze_imminenti_count += 1
                 assegnati_utente.append({
                     'id': a.get('id'),
+                    'chiave_item': f"agenda_{a.get('id')}",
                     'titolo': a.get('titolo'),
                     'data_scadenza': a.get('data_scadenza'),
                     'priorita': None,
@@ -2341,8 +2343,8 @@ def importa_intelligente():
                     """, (settore, indirizzo, telefono, email, current_fornitore_id))
                 else:
                     cur.execute("""
-                        INSERT INTO fornitori (nome_azienda, settore_note, indirizzo, telefono, email)
-                        VALUES (%s, %s, %s, %s, %s)
+                        INSERT INTO fornitori (nome_azienda, settore_note, indirizzo, p_iva, telefono, email)
+                        VALUES (%s, %s, %s, '', %s, %s)
                         RETURNING id;
                     """, (nome_azienda, settore, indirizzo, telefono, email))
                     res = cur.fetchone()
