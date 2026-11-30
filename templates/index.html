@@ -16,6 +16,9 @@
         .table-container { background: #ffffff; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); }
         .badge-notification { position: absolute; top: 4px; right: 4px; font-size: 0.65rem; }
         .notification-dropdown { width: 350px; max-height: 400px; overflow-y: auto; }
+        .assigned-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 0.82rem; }
+        .assigned-chip-close { border: none; background: transparent; color: inherit; font-weight: bold; line-height: 1; padding: 0 2px; cursor: pointer; opacity: 0.7; }
+        .assigned-chip-close:hover { opacity: 1; }
     </style>
 </head>
 <body>
@@ -145,9 +148,9 @@
                 <div class="fw-bold text-dark">
                     <i class="fa-solid fa-user-check me-2 text-primary"></i>
                     Assegnati a <span class="text-primary">{{ session.get('username') }}</span>
-                    <span class="badge bg-primary ms-1">{{ (assegnati_utente or [])|length }}</span>
+                    <span class="badge bg-primary ms-1" id="assegnatiVisibiliCount">{{ (assegnati_utente or [])|length }}</span>
                     {% if (scadenze_imminenti_count or 0) > 0 %}
-                    <span class="badge bg-danger ms-1">
+                    <span class="badge bg-danger ms-1" id="scadenzeBadge">
                         <i class="fa-solid fa-clock me-1"></i>{{ scadenze_imminenti_count }} in scadenza / scadute
                     </span>
                     {% endif %}
@@ -157,7 +160,15 @@
                     </span>
                     {% endif %}
                 </div>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
+                    {% if assegnati_utente %}
+                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnNascondiTuttiAssegnati" onclick="nascondiTuttiAssegnati()">
+                        <i class="fa-solid fa-eye-slash me-1"></i>Nascondi tutti
+                    </button>
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-outline-info d-none" id="btnRipristinaAssegnati" onclick="ripristinaAssegnatiNascosti()">
+                        <i class="fa-solid fa-rotate-left me-1"></i>Ripristina nascosti (<span id="nascostiCount">0</span>)
+                    </button>
                     <a href="{{ url_for('promemoria') }}" class="btn btn-sm btn-outline-primary">
                         <i class="fa-solid fa-note-sticky me-1"></i>Vai a Promemoria
                     </a>
@@ -168,12 +179,12 @@
             </div>
 
             {% if assegnati_utente %}
-            <div class="d-flex flex-wrap gap-2">
+            <div class="d-flex flex-wrap gap-2" id="listaAssegnatiUtente">
                 {% for item in assegnati_utente %}
                 {% set g = item.giorni_alla_scadenza %}
                 {% set urgente = (g is not none) and (g <= 2) %}
-                <a href="{{ item.url }}" class="text-decoration-none">
-                    <span class="badge px-3 py-2 border {% if urgente %}bg-danger-subtle text-danger border-danger{% else %}bg-light text-dark border-secondary-subtle{% endif %}">
+                <div class="assigned-chip border {% if urgente %}bg-danger-subtle text-danger border-danger{% else %}bg-light text-dark border-secondary-subtle{% endif %}" data-assegnato-key="{{ item.chiave_item }}">
+                    <a href="{{ item.url }}" class="text-decoration-none text-reset">
                         <strong>[{{ item.origine }}]</strong> {{ item.titolo }}
                         {% if item.data_scadenza %}
                             — <span>Scad: {{ item.data_scadenza }}</span>
@@ -187,10 +198,14 @@
                         {% else %}
                             <span class="text-muted">(Senza scadenza)</span>
                         {% endif %}
-                    </span>
-                </a>
+                    </a>
+                    <button type="button" class="assigned-chip-close" title="Nascondi questo avviso" aria-label="Nascondi questo avviso" onclick="nascondiSingoloAssegnato('{{ item.chiave_item }}')">
+                        &times;
+                    </button>
+                </div>
                 {% endfor %}
             </div>
+            <div class="text-muted small d-none" id="nessunAssegnatoVisibileMsg">Nessuna attività o promemoria visibile al momento.</div>
             {% else %}
             <div class="text-muted small">Nessuna attività o promemoria attivo assegnato al momento.</div>
             {% endif %}
@@ -489,8 +504,87 @@
     <!-- Bootstrap JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- SCRIPT GESTIONE TABELLA E NOTIFICHE -->
+    <!-- SCRIPT GESTIONE TABELLA, ASSEGNATI E NOTIFICHE -->
     <script>
+        const CURRENT_USER_KEY = "omg_hidden_assigned_{{ (session.get('username') or 'default')|replace(' ', '_') }}";
+
+        function getHiddenAssignedKeys() {
+            try {
+                const raw = localStorage.getItem(CURRENT_USER_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function setHiddenAssignedKeys(keys) {
+            try {
+                localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(Array.from(new Set(keys))));
+            } catch (e) {}
+        }
+
+        function applyHiddenAssignedState() {
+            const hiddenSet = new Set(getHiddenAssignedKeys());
+            const chips = document.querySelectorAll("[data-assegnato-key]");
+            if (!chips.length) return;
+
+            let visibleCount = 0;
+            let hiddenCount = 0;
+
+            chips.forEach(chip => {
+                const key = chip.getAttribute("data-assegnato-key");
+                if (hiddenSet.has(key)) {
+                    chip.classList.add("d-none");
+                    hiddenCount++;
+                } else {
+                    chip.classList.remove("d-none");
+                    visibleCount++;
+                }
+            });
+
+            const countBadge = document.getElementById("assegnatiVisibiliCount");
+            if (countBadge) countBadge.innerText = visibleCount;
+
+            const emptyMsg = document.getElementById("nessunAssegnatoVisibileMsg");
+            if (emptyMsg) {
+                emptyMsg.classList.toggle("d-none", visibleCount > 0);
+            }
+
+            const btnHideAll = document.getElementById("btnNascondiTuttiAssegnati");
+            if (btnHideAll) {
+                btnHideAll.classList.toggle("d-none", visibleCount === 0);
+            }
+
+            const btnRestore = document.getElementById("btnRipristinaAssegnati");
+            const nascostiCountEl = document.getElementById("nascostiCount");
+            if (btnRestore && nascostiCountEl) {
+                nascostiCountEl.innerText = hiddenCount;
+                btnRestore.classList.toggle("d-none", hiddenCount === 0);
+            }
+        }
+
+        function nascondiSingoloAssegnato(key) {
+            const keys = getHiddenAssignedKeys();
+            keys.push(key);
+            setHiddenAssignedKeys(keys);
+            applyHiddenAssignedState();
+        }
+
+        function nascondiTuttiAssegnati() {
+            const keys = getHiddenAssignedKeys();
+            document.querySelectorAll("[data-assegnato-key]").forEach(chip => {
+                const key = chip.getAttribute("data-assegnato-key");
+                if (key) keys.push(key);
+            });
+            setHiddenAssignedKeys(keys);
+            applyHiddenAssignedState();
+        }
+
+        function ripristinaAssegnatiNascosti() {
+            setHiddenAssignedKeys([]);
+            applyHiddenAssignedState();
+        }
+
         function filtraTabella() {
             const inputEl = document.getElementById("searchInput");
             const rows = document.querySelectorAll("#tablaProdotti tbody tr");
@@ -610,6 +704,7 @@
         }
 
         document.addEventListener("DOMContentLoaded", () => {
+            applyHiddenAssignedState();
             filtraTabella();
             caricaNotifiche();
         });
