@@ -395,18 +395,35 @@ def api_notifiche():
     username = session.get('username')
     if not username:
         return jsonify([])
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("""
-        SELECT id, titolo, messaggio, link, letta, creato_il 
-        FROM notifiche 
-        WHERE TRIM(destinatario) = %s 
-        ORDER BY creato_il DESC LIMIT 15;
-    """, (str(username).strip(),))
-    notifiche = cur.fetchall()
-    cur.close()
-    conn.close()
-    return jsonify(notifiche)
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT id, titolo, messaggio, link, letta, creato_il 
+            FROM notifiche 
+            WHERE LOWER(TRIM(destinatario)) = LOWER(%s) 
+            ORDER BY creato_il DESC NULLS LAST, id DESC LIMIT 15;
+        """, (str(username).strip(),))
+        righe = cur.fetchall()
+        cur.close()
+        conn.close()
+
+        risultato = []
+        for r in righe:
+            dt_val = r.get('creato_il')
+            dt_str = dt_val.strftime('%Y-%m-%d %H:%M') if hasattr(dt_val, 'strftime') else str(dt_val or '')
+            risultato.append({
+                "id": r.get("id"),
+                "titolo": r.get("titolo") or "",
+                "messaggio": r.get("messaggio") or "",
+                "link": r.get("link") or "",
+                "letta": bool(r.get("letta")),
+                "creato_il": dt_str
+            })
+        return jsonify(risultato)
+    except Exception as e:
+        print(f"Errore /api/notifiche: {e}")
+        return jsonify([])
 
 @app.route("/api/notifiche/segna_lette", methods=["POST"])
 def api_segna_lette():
@@ -414,7 +431,7 @@ def api_segna_lette():
     if username:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("UPDATE notifiche SET letta = TRUE WHERE TRIM(destinatario) = %s;", (str(username).strip(),))
+        cur.execute("UPDATE notifiche SET letta = TRUE WHERE LOWER(TRIM(destinatario)) = LOWER(%s);", (str(username).strip(),))
         conn.commit()
         cur.close()
         conn.close()
@@ -426,7 +443,7 @@ def api_elimina_notifica(notifica_id):
     if username:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("DELETE FROM notifiche WHERE id = %s AND TRIM(destinatario) = %s;", (notifica_id, str(username).strip()))
+        cur.execute("DELETE FROM notifiche WHERE id = %s AND LOWER(TRIM(destinatario)) = LOWER(%s);", (notifica_id, str(username).strip()))
         conn.commit()
         cur.close()
         conn.close()
@@ -438,7 +455,7 @@ def api_elimina_tutte_notifiche():
     if username:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("DELETE FROM notifiche WHERE TRIM(destinatario) = %s;", (str(username).strip(),))
+        cur.execute("DELETE FROM notifiche WHERE LOWER(TRIM(destinatario)) = LOWER(%s);", (str(username).strip(),))
         conn.commit()
         cur.close()
         conn.close()
