@@ -17,7 +17,7 @@
         .badge-notification { position: absolute; top: 4px; right: 4px; font-size: 0.65rem; }
         .notification-dropdown { width: 350px; max-height: 400px; overflow-y: auto; }
         .assigned-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 0.82rem; }
-        .assigned-chip-close { border: none; background: transparent; color: inherit; font-weight: bold; line-height: 1; padding: 0 2px; cursor: pointer; opacity: 0.7; }
+        .assigned-chip-close { border: none; background: transparent; color: inherit; font-weight: bold; line-height: 1; padding: 0 2px; cursor: pointer; opacity: 0.75; }
         .assigned-chip-close:hover { opacity: 1; }
     </style>
 </head>
@@ -143,14 +143,14 @@
         {% endwith %}
 
         <!-- BANNER ASSEGNAZIONI, SCADENZE E NOTIFICHE UTENTE -->
-        <div class="card card-dash p-3 mb-4 border-start border-primary border-4">
+        <div class="card card-dash p-3 mb-4 border-start border-primary border-4" id="boxAssegnatiUtente">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                 <div class="fw-bold text-dark">
                     <i class="fa-solid fa-user-check me-2 text-primary"></i>
                     Assegnati a <span class="text-primary">{{ session.get('username') }}</span>
-                    <span class="badge bg-primary ms-1" id="assegnatiVisibiliCount">{{ (assegnati_utente or [])|length }}</span>
+                    <span class="badge bg-primary ms-1">{{ (assegnati_utente or [])|length }}</span>
                     {% if (scadenze_imminenti_count or 0) > 0 %}
-                    <span class="badge bg-danger ms-1" id="scadenzeBadge">
+                    <span class="badge bg-danger ms-1">
                         <i class="fa-solid fa-clock me-1"></i>{{ scadenze_imminenti_count }} in scadenza / scadute
                     </span>
                     {% endif %}
@@ -162,13 +162,22 @@
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     {% if assegnati_utente %}
-                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnNascondiTuttiAssegnati" onclick="nascondiTuttiAssegnati()">
-                        <i class="fa-solid fa-eye-slash me-1"></i>Nascondi tutti
-                    </button>
+                    <form action="{{ url_for('nascondi_tutti_assegnati') }}" method="POST" class="m-0">
+                        {% for item in assegnati_utente %}
+                        <input type="hidden" name="chiavi[]" value="{{ item.chiave_item }}">
+                        {% endfor %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="fa-solid fa-eye-slash me-1"></i>Nascondi tutti
+                        </button>
+                    </form>
                     {% endif %}
-                    <button type="button" class="btn btn-sm btn-outline-info d-none" id="btnRipristinaAssegnati" onclick="ripristinaAssegnatiNascosti()">
-                        <i class="fa-solid fa-rotate-left me-1"></i>Ripristina nascosti (<span id="nascostiCount">0</span>)
-                    </button>
+                    {% if (assegnati_nascosti_count or 0) > 0 %}
+                    <form action="{{ url_for('ripristina_assegnati') }}" method="POST" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-outline-info">
+                            <i class="fa-solid fa-rotate-left me-1"></i>Ripristina nascosti ({{ assegnati_nascosti_count }})
+                        </button>
+                    </form>
+                    {% endif %}
                     <a href="{{ url_for('promemoria') }}" class="btn btn-sm btn-outline-primary">
                         <i class="fa-solid fa-note-sticky me-1"></i>Vai a Promemoria
                     </a>
@@ -183,7 +192,7 @@
                 {% for item in assegnati_utente %}
                 {% set g = item.giorni_alla_scadenza %}
                 {% set urgente = (g is not none) and (g <= 2) %}
-                <div class="assigned-chip border {% if urgente %}bg-danger-subtle text-danger border-danger{% else %}bg-light text-dark border-secondary-subtle{% endif %}" data-assegnato-key="{{ item.chiave_item }}">
+                <div class="assigned-chip border {% if urgente %}bg-danger-subtle text-danger border-danger{% else %}bg-light text-dark border-secondary-subtle{% endif %}">
                     <a href="{{ item.url }}" class="text-decoration-none text-reset">
                         <strong>[{{ item.origine }}]</strong> {{ item.titolo }}
                         {% if item.data_scadenza %}
@@ -199,13 +208,15 @@
                             <span class="text-muted">(Senza scadenza)</span>
                         {% endif %}
                     </a>
-                    <button type="button" class="assigned-chip-close" title="Nascondi questo avviso" aria-label="Nascondi questo avviso" onclick="nascondiSingoloAssegnato('{{ item.chiave_item }}')">
-                        &times;
-                    </button>
+                    <form action="{{ url_for('nascondi_assegnato') }}" method="POST" class="m-0 d-inline">
+                        <input type="hidden" name="chiave" value="{{ item.chiave_item }}">
+                        <button type="submit" class="assigned-chip-close" title="Nascondi questo avviso" aria-label="Nascondi questo avviso">
+                            &times;
+                        </button>
+                    </form>
                 </div>
                 {% endfor %}
             </div>
-            <div class="text-muted small d-none" id="nessunAssegnatoVisibileMsg">Nessuna attività o promemoria visibile al momento.</div>
             {% else %}
             <div class="text-muted small">Nessuna attività o promemoria attivo assegnato al momento.</div>
             {% endif %}
@@ -504,87 +515,8 @@
     <!-- Bootstrap JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- SCRIPT GESTIONE TABELLA, ASSEGNATI E NOTIFICHE -->
+    <!-- SCRIPT GESTIONE TABELLA E NOTIFICHE -->
     <script>
-        const CURRENT_USER_KEY = "omg_hidden_assigned_{{ (session.get('username') or 'default')|replace(' ', '_') }}";
-
-        function getHiddenAssignedKeys() {
-            try {
-                const raw = localStorage.getItem(CURRENT_USER_KEY);
-                return raw ? JSON.parse(raw) : [];
-            } catch (e) {
-                return [];
-            }
-        }
-
-        function setHiddenAssignedKeys(keys) {
-            try {
-                localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(Array.from(new Set(keys))));
-            } catch (e) {}
-        }
-
-        function applyHiddenAssignedState() {
-            const hiddenSet = new Set(getHiddenAssignedKeys());
-            const chips = document.querySelectorAll("[data-assegnato-key]");
-            if (!chips.length) return;
-
-            let visibleCount = 0;
-            let hiddenCount = 0;
-
-            chips.forEach(chip => {
-                const key = chip.getAttribute("data-assegnato-key");
-                if (hiddenSet.has(key)) {
-                    chip.classList.add("d-none");
-                    hiddenCount++;
-                } else {
-                    chip.classList.remove("d-none");
-                    visibleCount++;
-                }
-            });
-
-            const countBadge = document.getElementById("assegnatiVisibiliCount");
-            if (countBadge) countBadge.innerText = visibleCount;
-
-            const emptyMsg = document.getElementById("nessunAssegnatoVisibileMsg");
-            if (emptyMsg) {
-                emptyMsg.classList.toggle("d-none", visibleCount > 0);
-            }
-
-            const btnHideAll = document.getElementById("btnNascondiTuttiAssegnati");
-            if (btnHideAll) {
-                btnHideAll.classList.toggle("d-none", visibleCount === 0);
-            }
-
-            const btnRestore = document.getElementById("btnRipristinaAssegnati");
-            const nascostiCountEl = document.getElementById("nascostiCount");
-            if (btnRestore && nascostiCountEl) {
-                nascostiCountEl.innerText = hiddenCount;
-                btnRestore.classList.toggle("d-none", hiddenCount === 0);
-            }
-        }
-
-        function nascondiSingoloAssegnato(key) {
-            const keys = getHiddenAssignedKeys();
-            keys.push(key);
-            setHiddenAssignedKeys(keys);
-            applyHiddenAssignedState();
-        }
-
-        function nascondiTuttiAssegnati() {
-            const keys = getHiddenAssignedKeys();
-            document.querySelectorAll("[data-assegnato-key]").forEach(chip => {
-                const key = chip.getAttribute("data-assegnato-key");
-                if (key) keys.push(key);
-            });
-            setHiddenAssignedKeys(keys);
-            applyHiddenAssignedState();
-        }
-
-        function ripristinaAssegnatiNascosti() {
-            setHiddenAssignedKeys([]);
-            applyHiddenAssignedState();
-        }
-
         function filtraTabella() {
             const inputEl = document.getElementById("searchInput");
             const rows = document.querySelectorAll("#tablaProdotti tbody tr");
@@ -704,7 +636,6 @@
         }
 
         document.addEventListener("DOMContentLoaded", () => {
-            applyHiddenAssignedState();
             filtraTabella();
             caricaNotifiche();
         });
