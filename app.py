@@ -488,7 +488,10 @@ def index():
         if is_admin or puo_assegnare:
             cur.execute("SELECT data_scadenza FROM promemoria WHERE completato = FALSE;")
         else:
-            cur.execute("SELECT data_scadenza FROM promemoria WHERE completato = FALSE AND (assegnato_a = %s OR assegnato_a IS NULL OR assegnato_a = '');", (username,))
+            cur.execute("""
+                SELECT data_scadenza FROM promemoria 
+                WHERE completato = FALSE AND (assegnato_a = %s OR assegnato_a LIKE %s OR assegnato_a IS NULL OR assegnato_a = '');
+            """, (username, f"%{username}%"))
         righe_prom = cur.fetchall()
         promemoria_urgenti = len(righe_prom)
         for rp in righe_prom:
@@ -1872,9 +1875,15 @@ def promemoria():
         priorita = request.form.get("priorita", "Media")
         ricorrenza = request.form.get("ricorrenza", "Nessuna")
         
-        assegnato_a = request.form.get("assegnato_a", "").strip()
-        if not assegnato_a:
-            assegnato_a = username_corrente
+        assegnati_list = [u.strip() for u in request.form.getlist("assegnato_a[]") if u and u.strip()]
+        if not assegnati_list:
+            singolo = request.form.get("assegnato_a", "").strip()
+            if singolo:
+                assegnati_list = [t.strip() for t in singolo.split(",") if t.strip()]
+        if not assegnati_list:
+            assegnati_list = [username_corrente]
+
+        assegnato_a = ", ".join(assegnati_list)
         
         if titolo:
             cur.execute("""
@@ -1883,15 +1892,15 @@ def promemoria():
             """, (titolo, descrizione, data_scadenza, priorita, ricorrenza, assegnato_a))
             conn.commit()
             
-            if assegnato_a:
+            for tec_clean in assegnati_list:
                 crea_notifica(
-                    destinatario=assegnato_a,
+                    destinatario=tec_clean,
                     titolo="📌 Nuovo Promemoria Assegnato",
                     messaggio=f"Ti è stato assegnato un promemoria: {titolo}",
                     link="/promemoria"
                 )
                 
-            registra_log(f"Creato promemoria: {titolo} per utente {assegnato_a}")
+            registra_log(f"Creato promemoria: {titolo} per utenti: {assegnato_a}")
             flash("Promemoria aggiunto con successo!", "success")
         cur.close()
         conn.close()
@@ -1906,9 +1915,9 @@ def promemoria():
     else:
         cur.execute("""
             SELECT * FROM promemoria 
-            WHERE assegnato_a = %s OR assegnato_a IS NULL OR assegnato_a = '' 
+            WHERE assegnato_a = %s OR assegnato_a LIKE %s OR assegnato_a IS NULL OR assegnato_a = '' 
             ORDER BY completato ASC, data_scadenza ASC;
-        """, (username_corrente,))
+        """, (username_corrente, f"%{username_corrente}%"))
 
     raw_promemoria = cur.fetchall()
     cur.close()
@@ -1952,6 +1961,8 @@ def completa_promemoria(promemoria_id):
                 
                 if ricorrenza == 'Giorno':
                     nuova_dt = dt_scadenza + timedelta(days=1)
+                elif ricorrenza == '15 Giorni':
+                    nuova_dt = dt_scadenza + timedelta(days=15)
                 elif ricorrenza == 'Settimana':
                     nuova_dt = dt_scadenza + timedelta(weeks=1)
                 elif ricorrenza == 'Mese':
