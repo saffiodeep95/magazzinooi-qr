@@ -485,66 +485,65 @@ def api_notifiche():
     conn.close()
     return jsonify(notifiche)
 
-@app.route("/api/notifiche/segna_lette", methods=["POST"])
-def api_segna_lette():
+@app.route("/cancella_notifica/<int:notifica_id>", methods=["POST", "GET"])
+@app.route("/api/notifiche/elimina/<int:notifica_id>", methods=["POST", "DELETE"])
+@app.route("/api/notifiche/apri/<int:notifica_id>", methods=["POST", "GET"])
+def cancella_notifica(notifica_id):
     username = (session.get('username') or '').strip()
-    if username:
+    if not username:
+        if request.path.startswith("/api/"):
+            return jsonify({"status": "error"}), 401
+        return redirect(url_for('login'))
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        if session.get('is_admin'):
+            cur.execute("DELETE FROM notifiche WHERE id = %s;", (notifica_id,))
+        else:
+            cur.execute(
+                "DELETE FROM notifiche WHERE id = %s AND LOWER(TRIM(destinatario)) = LOWER(%s);",
+                (notifica_id, username)
+            )
+        conn.commit()
+        cur.close()
+        conn.close()
+        registra_log(f"Cancellata notifica ID {notifica_id}")
+    except Exception as e:
+        print(f"Errore cancellazione notifica {notifica_id}: {e}")
+
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.args.get("ajax") == "1":
+        return jsonify({"status": "ok", "id": notifica_id})
+
+    next_url = request.args.get("next") or request.form.get("next")
+    if next_url and next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect(url_for('index'))
+
+@app.route("/cancella_tutte_notifiche", methods=["POST", "GET"])
+@app.route("/api/notifiche/segna_lette", methods=["POST"])
+def cancella_tutte_notifiche():
+    username = (session.get('username') or '').strip()
+    if not username:
+        if request.path.startswith("/api/"):
+            return jsonify({"status": "error"}), 401
+        return redirect(url_for('login'))
+
+    try:
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("DELETE FROM notifiche WHERE LOWER(TRIM(destinatario)) = LOWER(%s);", (username,))
         conn.commit()
         cur.close()
         conn.close()
-    return jsonify({"status": "ok"})
-
-@app.route("/api/notifiche/elimina/<int:notifica_id>", methods=["POST", "DELETE"])
-def api_elimina_notifica(notifica_id):
-    username = (session.get('username') or '').strip()
-    if not username:
-        return jsonify({"status": "error", "msg": "Non autenticato"}), 401
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        if session.get('is_admin'):
-            cur.execute("DELETE FROM notifiche WHERE id = %s;", (notifica_id,))
-        else:
-            cur.execute(
-                "DELETE FROM notifiche WHERE id = %s AND LOWER(TRIM(destinatario)) = LOWER(%s);",
-                (notifica_id, username)
-            )
-        eliminati = cur.rowcount
-        conn.commit()
-        cur.close()
-        conn.close()
-        if eliminati > 0:
-            return jsonify({"status": "ok", "id": notifica_id})
-        return jsonify({"status": "not_found", "id": notifica_id}), 404
+        registra_log(f"Cancellate tutte le notifiche di {username}")
     except Exception as e:
-        print(f"Errore api_elimina_notifica: {e}")
-        return jsonify({"status": "error", "msg": str(e)}), 500
+        print(f"Errore cancellazione tutte notifiche: {e}")
 
-@app.route("/api/notifiche/apri/<int:notifica_id>", methods=["POST"])
-def api_apri_notifica(notifica_id):
-    username = (session.get('username') or '').strip()
-    if not username:
-        return jsonify({"status": "error", "msg": "Non autenticato"}), 401
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        if session.get('is_admin'):
-            cur.execute("DELETE FROM notifiche WHERE id = %s;", (notifica_id,))
-        else:
-            cur.execute(
-                "DELETE FROM notifiche WHERE id = %s AND LOWER(TRIM(destinatario)) = LOWER(%s);",
-                (notifica_id, username)
-            )
-        conn.commit()
-        cur.close()
-        conn.close()
-        return jsonify({"status": "ok", "id": notifica_id})
-    except Exception as e:
-        print(f"Errore api_apri_notifica: {e}")
-        return jsonify({"status": "error", "msg": str(e)}), 500
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.args.get("ajax") == "1":
+        return jsonify({"status": "ok"})
+
+    return redirect(url_for('index'))
 
 @app.route("/")
 @app.route("/index")
