@@ -468,6 +468,7 @@ def index():
     prodotti = []
     prodotti_sotto_soglia = []
     promemoria_urgenti = 0
+    promemoria_in_scadenza = 0
     interventi_aperti_count = 0
     interventi_in_lavoro_count = 0
     interventi_attesa_count = 0
@@ -475,6 +476,7 @@ def index():
     username = session.get('username')
     is_admin = session.get('is_admin')
     puo_assegnare = session.get('puo_assegnare_promemoria')
+    oggi_dt = datetime.now().date()
     
     try:
         conn = get_db_connection()
@@ -484,12 +486,15 @@ def index():
         tutti = cur.fetchall()
         
         if is_admin or puo_assegnare:
-            cur.execute("SELECT COUNT(*) as count FROM promemoria WHERE completato = FALSE;")
+            cur.execute("SELECT data_scadenza FROM promemoria WHERE completato = FALSE;")
         else:
-            cur.execute("SELECT COUNT(*) as count FROM promemoria WHERE completato = FALSE AND (assegnato_a = %s OR assegnato_a IS NULL OR assegnato_a = '');", (username,))
-        res_p = cur.fetchone()
-        if res_p:
-            promemoria_urgenti = res_p['count']
+            cur.execute("SELECT data_scadenza FROM promemoria WHERE completato = FALSE AND (assegnato_a = %s OR assegnato_a IS NULL OR assegnato_a = '');", (username,))
+        righe_prom = cur.fetchall()
+        promemoria_urgenti = len(righe_prom)
+        for rp in righe_prom:
+            dt_scad = parse_data_flessibile(rp.get('data_scadenza'))
+            if dt_scad is not None and dt_scad <= oggi_dt:
+                promemoria_in_scadenza += 1
             
         cur.execute("SELECT COUNT(*) as count FROM richieste_manutenzione WHERE stato = 'Aperta';")
         interventi_aperti_count = cur.fetchone()['count']
@@ -528,6 +533,7 @@ def index():
                            prodotti=prodotti, 
                            prodotti_sotto_soglia=prodotti_sotto_soglia,
                            promemoria_urgenti=promemoria_urgenti,
+                           promemoria_in_scadenza=promemoria_in_scadenza,
                            interventi_aperti_count=interventi_aperti_count,
                            interventi_in_lavoro_count=interventi_in_lavoro_count,
                            interventi_attesa_count=interventi_attesa_count)
