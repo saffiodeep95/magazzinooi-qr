@@ -67,7 +67,12 @@ def parse_data_flessibile(data_str):
 
 @app.context_processor
 def utility_processor():
-    return dict(parse_data_flessibile=parse_data_flessibile)
+    oggi_str = datetime.now().strftime('%Y-%m-%d')
+    return dict(
+        parse_data_flessibile=parse_data_flessibile,
+        oggi=oggi_str,
+        now=datetime.now
+    )
 
 def init_db():
     if not DATABASE_URL:
@@ -181,6 +186,7 @@ def init_db():
                 puo_caricare_scaricare INT DEFAULT 1,
                 puo_eliminare INT DEFAULT 0,
                 puo_vedere_pesante INT DEFAULT 1,
+                puo_vedere_nastri INT DEFAULT 1,
                 puo_vedere_manutenzione INT DEFAULT 1,
                 puo_aprire_manutenzioni INT DEFAULT 1,
                 puo_gestire_interventi INT DEFAULT 1,
@@ -337,6 +343,7 @@ def init_db():
             ("puo_caricare_scaricare", "INT DEFAULT 1"),
             ("puo_eliminare", "INT DEFAULT 0"),
             ("puo_vedere_pesante", "INT DEFAULT 1"),
+            ("puo_vedere_nastri", "INT DEFAULT 1"),
             ("puo_vedere_manutenzione", "INT DEFAULT 1"),
             ("puo_aprire_manutenzioni", "INT DEFAULT 1"),
             ("puo_gestire_interventi", "INT DEFAULT 1"),
@@ -364,8 +371,8 @@ def init_db():
         if not cur.fetchone():
             hashed_pw = generate_password_hash("admin")
             cur.execute("""
-                INSERT INTO utenti (username, password, is_admin, puo_vedere_magazzino, puo_aggiungere_prodotti, puo_modificare_prodotti, puo_caricare_scaricare, puo_eliminare, puo_vedere_pesante, puo_vedere_manutenzione, puo_aprire_manutenzioni, puo_gestire_interventi, puo_assegnare_manutenzioni, puo_eliminare_interventi, puo_vedere_manutenzioni_esterne, puo_vedere_storico_manutenzioni, puo_eliminare_storico, puo_gestire_fornitori, puo_importare_fornitori, puo_gestire_documenti, puo_eliminare_documenti, puo_vedere_promemoria, puo_assegnare_promemoria, puo_vedere_report_ore, puo_vedere_omd, puo_vedere_lavori_interni, puo_gestire_agenda)
-                VALUES (%s, %s, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+                INSERT INTO utenti (username, password, is_admin, puo_vedere_magazzino, puo_aggiungere_prodotti, puo_modificare_prodotti, puo_caricare_scaricare, puo_eliminare, puo_vedere_pesante, puo_vedere_nastri, puo_vedere_manutenzione, puo_aprire_manutenzioni, puo_gestire_interventi, puo_assegnare_manutenzioni, puo_eliminare_interventi, puo_vedere_manutenzioni_esterne, puo_vedere_storico_manutenzioni, puo_eliminare_storico, puo_gestire_fornitori, puo_importare_fornitori, puo_gestire_documenti, puo_eliminare_documenti, puo_vedere_promemoria, puo_assegnare_promemoria, puo_vedere_report_ore, puo_vedere_omd, puo_vedere_lavori_interni, puo_gestire_agenda)
+                VALUES (%s, %s, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
             """, ('admin', hashed_pw))
 
         conn.commit()
@@ -556,8 +563,8 @@ def registra():
                 cur = conn.cursor()
                 hashed_pw = generate_password_hash(password)
                 cur.execute("""
-                    INSERT INTO utenti (username, password, is_admin, puo_vedere_magazzino, puo_aggiungere_prodotti, puo_modificare_prodotti, puo_caricare_scaricare, puo_eliminare, puo_vedere_pesante, puo_vedere_manutenzione, puo_aprire_manutenzioni, puo_gestire_interventi, puo_assegnare_manutenzioni, puo_eliminare_interventi, puo_vedere_manutenzioni_esterne, puo_vedere_storico_manutenzioni, puo_eliminare_storico, puo_gestire_fornitori, puo_importare_fornitori, puo_gestire_documenti, puo_eliminare_documenti, puo_vedere_promemoria, puo_assegnare_promemoria, puo_vedere_report_ore, puo_vedere_omd, puo_vedere_lavori_interni, puo_gestire_agenda)
-                    VALUES (%s, %s, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1);
+                    INSERT INTO utenti (username, password, is_admin, puo_vedere_magazzino, puo_aggiungere_prodotti, puo_modificare_prodotti, puo_caricare_scaricare, puo_eliminare, puo_vedere_pesante, puo_vedere_nastri, puo_vedere_manutenzione, puo_aprire_manutenzioni, puo_gestire_interventi, puo_assegnare_manutenzioni, puo_eliminare_interventi, puo_vedere_manutenzioni_esterne, puo_vedere_storico_manutenzioni, puo_eliminare_storico, puo_gestire_fornitori, puo_importare_fornitori, puo_gestire_documenti, puo_eliminare_documenti, puo_vedere_promemoria, puo_assegnare_promemoria, puo_vedere_report_ore, puo_vedere_omd, puo_vedere_lavori_interni, puo_gestire_agenda)
+                    VALUES (%s, %s, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1);
                 """, (username, hashed_pw))
                 conn.commit()
                 cur.close()
@@ -665,7 +672,7 @@ def elimina_utente(user_id):
 @app.route("/nastri", methods=["GET", "POST"])
 @app.route("/nastri.html", methods=["GET", "POST"])
 def nastri():
-    if not (session.get('is_admin') or session.get('puo_vedere_magazzino', 1)):
+    if not (session.get('is_admin') or session.get('puo_vedere_nastri', 1) or session.get('puo_vedere_magazzino', 1)):
         flash("Accesso al modulo Nastri non autorizzato.", "error")
         return redirect(url_for('index'))
 
@@ -1855,14 +1862,30 @@ def promemoria():
             ORDER BY completato ASC, data_scadenza ASC;
         """, (username_corrente,))
 
-    lista_promemoria = cur.fetchall()
+    raw_promemoria = cur.fetchall()
     cur.close()
     conn.close()
+
+    oggi_dt = datetime.now().date()
+    oggi_str = oggi_dt.strftime('%Y-%m-%d')
+    lista_promemoria = []
+    for item in raw_promemoria:
+        p = dict(item)
+        dt_scad = parse_data_flessibile(p.get('data_scadenza'))
+        is_completato = bool(p.get('completato'))
+        if not is_completato and dt_scad is not None and dt_scad <= oggi_dt:
+            p['in_scadenza'] = True
+            p['scaduto'] = dt_scad < oggi_dt
+        else:
+            p['in_scadenza'] = False
+            p['scaduto'] = False
+        lista_promemoria.append(p)
     
     return render_template("promemoria.html", 
                            promemoria=lista_promemoria, 
                            lista_utenti=lista_utenti, 
-                           puo_assegnare=True)
+                           puo_assegnare=True,
+                           oggi=oggi_str)
 
 @app.route("/completa_promemoria/<int:promemoria_id>", methods=["POST"])
 def completa_promemoria(promemoria_id):
