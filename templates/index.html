@@ -16,9 +16,6 @@
         .table-container { background: #ffffff; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); }
         .badge-notification { position: absolute; top: 4px; right: 4px; font-size: 0.65rem; }
         .notification-dropdown { width: 350px; max-height: 400px; overflow-y: auto; }
-        .assigned-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 0.82rem; }
-        .assigned-chip-close { border: none; background: transparent; color: inherit; font-weight: bold; line-height: 1; padding: 0 2px; cursor: pointer; opacity: 0.75; }
-        .assigned-chip-close:hover { opacity: 1; }
     </style>
 </head>
 <body>
@@ -94,16 +91,16 @@
                 </ul>
 
                 <ul class="navbar-nav ms-auto align-items-lg-center flex-row">
-                    <!-- DROPDOWN NOTIFICHE -->
+                    <!-- DROPDOWN NOTIFICHE SENZA CAMPANELLA CON CANCELLAZIONE -->
                     <li class="nav-item dropdown me-3 position-relative">
-                        <a class="nav-link position-relative px-2 text-white" href="#" id="notificheDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="fa-solid fa-bell fs-5"></i>
+                        <a class="nav-link position-relative px-2 text-white fw-semibold small" href="#" id="notificheDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" onclick="segnaNotificheLette()">
+                            Notifiche
                             <span class="badge rounded-pill bg-danger badge-notification" id="notificheCount" style="display: none;">0</span>
                         </a>
                         <div class="dropdown-menu dropdown-menu-end notification-dropdown p-2 shadow-sm" aria-labelledby="notificheDropdown">
                             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
-                                <h6 class="m-0 fw-bold fs-6"><i class="fa-solid fa-bell me-1"></i> Notifiche</h6>
-                                <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none small" onclick="eliminaTutteNotifiche()">Cancella tutte</button>
+                                <h6 class="m-0 fw-bold fs-6">Notifiche</h6>
+                                <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none small" onclick="eliminaTutteNotifiche(event)">Cancella tutte</button>
                             </div>
                             <div id="listaNotifiche">
                                 <p class="text-muted text-center my-3 small">Nessuna notifica</p>
@@ -141,116 +138,6 @@
                 {% endfor %}
             {% endif %}
         {% endwith %}
-
-        <!-- BANNER ASSEGNAZIONI, SCADENZE E NOTIFICHE UTENTE -->
-        <div class="card card-dash p-3 mb-4 border-start border-primary border-4" id="boxAssegnatiUtente">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                <div class="fw-bold text-dark">
-                    <i class="fa-solid fa-user-check me-2 text-primary"></i>
-                    Assegnati a <span class="text-primary">{{ session.get('username') }}</span>
-                    <span class="badge bg-primary ms-1">{{ (assegnati_utente or [])|length }}</span>
-                    {% if (scadenze_imminenti_count or 0) > 0 %}
-                    <span class="badge bg-danger ms-1">
-                        <i class="fa-solid fa-clock me-1"></i>{{ scadenze_imminenti_count }} in scadenza / scadute
-                    </span>
-                    {% endif %}
-                    {% if (conteggio_notifiche_non_lette or 0) > 0 %}
-                    <span class="badge bg-warning text-dark ms-1" id="bannerNuoveNotificheBadge">
-                        <i class="fa-solid fa-bell me-1"></i>{{ conteggio_notifiche_non_lette }} nuove notifiche
-                    </span>
-                    {% endif %}
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    {% if assegnati_utente %}
-                    <form action="{{ url_for('nascondi_tutti_assegnati') }}" method="POST" class="m-0">
-                        {% for item in assegnati_utente %}
-                        <input type="hidden" name="chiavi[]" value="{{ item.chiave_item }}">
-                        {% endfor %}
-                        <button type="submit" class="btn btn-sm btn-outline-danger">
-                            <i class="fa-solid fa-eye-slash me-1"></i>Nascondi tutti
-                        </button>
-                    </form>
-                    {% endif %}
-                    {% if (assegnati_nascosti_count or 0) > 0 %}
-                    <form action="{{ url_for('ripristina_assegnati') }}" method="POST" class="m-0">
-                        <button type="submit" class="btn btn-sm btn-outline-info">
-                            <i class="fa-solid fa-rotate-left me-1"></i>Ripristina nascosti ({{ assegnati_nascosti_count }})
-                        </button>
-                    </form>
-                    {% endif %}
-                    <a href="{{ url_for('promemoria') }}" class="btn btn-sm btn-outline-primary">
-                        <i class="fa-solid fa-note-sticky me-1"></i>Vai a Promemoria
-                    </a>
-                    <a href="{{ url_for('agenda') }}" class="btn btn-sm btn-outline-secondary">
-                        <i class="fa-solid fa-calendar-days me-1"></i>Vai ad Agenda
-                    </a>
-                </div>
-            </div>
-
-            {% if assegnati_utente %}
-            <div class="d-flex flex-wrap gap-2" id="listaAssegnatiUtente">
-                {% for item in assegnati_utente %}
-                {% set g = item.giorni_alla_scadenza %}
-                {% set urgente = (g is not none) and (g <= 2) %}
-                <div class="assigned-chip border {% if urgente %}bg-danger-subtle text-danger border-danger{% else %}bg-light text-dark border-secondary-subtle{% endif %}">
-                    <a href="{{ item.url }}" class="text-decoration-none text-reset">
-                        <strong>[{{ item.origine }}]</strong> {{ item.titolo }}
-                        {% if item.data_scadenza %}
-                            — <span>Scad: {{ item.data_scadenza }}</span>
-                            {% if g is not none %}
-                                {% if g < 0 %}<strong>(Scaduto da {{ -g }}g)</strong>
-                                {% elif g == 0 %}<strong>(Oggi)</strong>
-                                {% elif g == 1 %}<strong>(Domani)</strong>
-                                {% elif g <= 2 %}<strong>(Tra {{ g }}g)</strong>
-                                {% endif %}
-                            {% endif %}
-                        {% else %}
-                            <span class="text-muted">(Senza scadenza)</span>
-                        {% endif %}
-                    </a>
-                    <form action="{{ url_for('nascondi_assegnato') }}" method="POST" class="m-0 d-inline">
-                        <input type="hidden" name="chiave" value="{{ item.chiave_item }}">
-                        <button type="submit" class="assigned-chip-close" title="Nascondi questo avviso" aria-label="Nascondi questo avviso">
-                            &times;
-                        </button>
-                    </form>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <div class="text-muted small">Nessuna attività o promemoria attivo assegnato al momento.</div>
-            {% endif %}
-
-            {% if notifiche_utente %}
-            <div class="mt-3 pt-2 border-top small" id="bannerNotificheLista">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-semibold text-muted">Notifiche recenti per {{ session.get('username') }}:</span>
-                    <form action="{{ url_for('cancella_tutte_notifiche') }}" method="POST" class="m-0">
-                        <button type="submit" class="btn btn-link btn-sm text-danger p-0 text-decoration-none small">
-                            Cancella tutte
-                        </button>
-                    </form>
-                </div>
-                <div class="d-flex flex-column gap-1">
-                    {% for n in notifiche_utente[:6] %}
-                    <div class="d-flex justify-content-between align-items-center px-2 py-1 rounded {% if not n.letta %}bg-warning-subtle fw-semibold{% else %}bg-light text-muted{% endif %}" data-notifica-id="{{ n.id }}">
-                        <div class="pe-2">
-                            <span>{{ n.titolo }}:</span> {{ n.messaggio }}
-                            {% if n.link %}
-                            <a href="{{ n.link }}" class="ms-1 text-decoration-underline">Apri</a>
-                            {% endif %}
-                        </div>
-                        <form action="{{ url_for('cancella_notifica', notifica_id=n.id) }}" method="POST" class="m-0 flex-shrink-0">
-                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Elimina notifica" aria-label="Elimina notifica">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </form>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endif %}
-        </div>
 
         <!-- DASHBOARD STATISTICHE -->
         <div class="row g-3 mb-4">
@@ -515,7 +402,7 @@
     <!-- Bootstrap JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- SCRIPT GESTIONE TABELLA E NOTIFICHE -->
+    <!-- SCRIPT GESTIONE TABELLA E NOTIFICHE CON TASTO CANCELLA -->
     <script>
         function filtraTabella() {
             const inputEl = document.getElementById("searchInput");
@@ -538,106 +425,76 @@
             modal.show();
         }
 
-        function eliminaSingolaNotifica(event, idNotifica) {
-            if (event) {
-                event.preventDefault();
-                event.stopPropagation();
-            }
-
-            fetch(/cancella_notifica/${idNotifica}?ajax=1, {
-                method: 'POST',
-                cache: 'no-store',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            })
-            .then(res => res.ok ? res.json() : Promise.reject(res.status))
-            .then(() => {
-                document.querySelectorAll([data-notifica-id="${idNotifica}"]).forEach(el => el.remove());
-                caricaNotifiche();
-            })
-            .catch(() => {
-                window.location.href = /cancella_notifica/${idNotifica};
-            });
-        }
-
         function caricaNotifiche() {
-            fetch('/api/notifiche', { cache: 'no-store' })
-                .then(res => {
-                    if (!res.ok) throw new Error(HTTP ${res.status});
-                    return res.json();
-                })
+            fetch('/api/notifiche')
+                .then(res => res.json())
                 .then(data => {
-                    const container = document.getElementById("listaNotifiche");
-                    const badge = document.getElementById("notificheCount");
-                    if (!container || !badge) return;
-
+                    let container = document.getElementById("listaNotifiche");
+                    let badge = document.getElementById("notificheCount");
+                    
                     if (!data || data.length === 0) {
                         container.innerHTML = '<p class="text-muted text-center my-3 small">Nessuna notifica</p>';
                         badge.style.display = 'none';
-                        const bannerBadge = document.getElementById("bannerNuoveNotificheBadge");
-                        if (bannerBadge) bannerBadge.style.display = 'none';
-                        const bannerBox = document.getElementById("bannerNotificheLista");
-                        if (bannerBox) bannerBox.remove();
                         return;
                     }
-
-                    const nonLette = data.filter(n => !n.letta).length;
+                    
+                    let nonLette = data.filter(n => !n.letta).length;
                     if (nonLette > 0) {
                         badge.innerText = nonLette;
                         badge.style.display = 'inline-block';
                     } else {
                         badge.style.display = 'none';
                     }
-
-                    const bannerBadge = document.getElementById("bannerNuoveNotificheBadge");
-                    if (bannerBadge) {
-                        bannerBadge.innerHTML = <i class="fa-solid fa-bell me-1"></i>${data.length} nuove notifiche;
-                    }
-
+                    
                     let html = '';
                     data.forEach(n => {
-                        const linkUrl = n.link || '/agenda';
+                        let linkUrl = n.link || '/agenda';
                         html += `
-                            <div class="p-2 border-bottom small d-flex align-items-center justify-content-between gap-2" data-notifica-id="${n.id}">
+                            <div class="p-2 border-bottom small d-flex align-items-center justify-content-between">
                                 <a href="${linkUrl}" class="text-decoration-none text-dark flex-grow-1">
                                     <div class="fw-bold text-primary">${n.titolo}</div>
                                     <div>${n.messaggio}</div>
                                 </a>
-                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" title="Elimina" onclick="eliminaSingolaNotifica(event, ${n.id})">
-                                    <i class="fa-solid fa-xmark"></i>
+                                <button type="button" class="btn btn-sm btn-outline-danger ms-2 border-0" onclick="eliminaNotificaSingola(event, ${n.id})" title="Cancella notifica">
+                                    <i class="fa-solid fa-trash-alt fa-xs"></i>
                                 </button>
                             </div>
                         `;
                     });
                     container.innerHTML = html;
                 })
-                .catch(err => console.error("Errore caricamento notifiche:", err));
+                .catch(err => console.error(err));
         }
 
-        function eliminaTutteNotifiche() {
-            fetch('/cancella_tutte_notifiche?ajax=1', {
-                method: 'POST',
-                cache: 'no-store',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            })
-            .then(res => res.ok ? res.json() : Promise.reject(res.status))
-            .then(() => {
-                const badge = document.getElementById("notificheCount");
-                if (badge) badge.style.display = 'none';
-                const bannerBadge = document.getElementById("bannerNuoveNotificheBadge");
-                if (bannerBadge) bannerBadge.style.display = 'none';
-                const bannerBox = document.getElementById("bannerNotificheLista");
-                if (bannerBox) bannerBox.remove();
-                const container = document.getElementById("listaNotifiche");
-                if (container) container.innerHTML = '<p class="text-muted text-center my-3 small">Nessuna notifica</p>';
-            })
-            .catch(() => {
-                window.location.href = '/cancella_tutte_notifiche';
-            });
+        function segnaNotificheLette() {
+            fetch('/api/notifiche/segna_lette', { method: 'POST' })
+                .then(() => caricaNotifiche());
+        }
+
+        function eliminaNotificaSingola(event, idNotifica) {
+            event.stopPropagation();
+            fetch(/api/notifiche/elimina/${idNotifica}, { method: 'POST' })
+                .then(response => response.json())
+                .then(() => {
+                    caricaNotifiche();
+                })
+                .catch(err => console.error("Errore eliminazione notifica:", err));
+        }
+
+        function eliminaTutteNotifiche(event) {
+            if (event) event.stopPropagation();
+            fetch('/api/notifiche/elimina_tutte', { method: 'POST' })
+                .then(response => response.json())
+                .then(() => {
+                    caricaNotifiche();
+                })
+                .catch(err => console.error("Errore eliminazione tutte le notifiche:", err));
         }
 
         document.addEventListener("DOMContentLoaded", () => {
             filtraTabella();
             caricaNotifiche();
+            setInterval(caricaNotifiche, 30000);
         });
     </script>
 </body>
