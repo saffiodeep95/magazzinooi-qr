@@ -65,6 +65,17 @@ def parse_data_flessibile(data_str):
             continue
     return None
 
+def _get_hidden_assigned_set(username):
+    hidden_by_user = session.get("hidden_assigned_map") or {}
+    raw_list = hidden_by_user.get(username) or []
+    return set(str(x) for x in raw_list if x)
+
+def _save_hidden_assigned_set(username, key_set):
+    hidden_by_user = session.get("hidden_assigned_map") or {}
+    hidden_by_user[username] = sorted(list(set(str(x) for x in key_set if x)))
+    session["hidden_assigned_map"] = hidden_by_user
+    session.modified = True
+
 @app.context_processor
 def utility_processor():
     username = (session.get('username') or '').strip()
@@ -72,11 +83,13 @@ def utility_processor():
     notifiche_utente = []
     conteggio_non_lette = 0
     assegnati_utente = []
+    assegnati_nascosti_count = 0
     scadenze_imminenti_count = 0
 
     if username and DATABASE_URL:
         try:
             oggi = datetime.now().date()
+            hidden_keys = _get_hidden_assigned_set(username)
             conn = get_db_connection()
             cur = conn.cursor()
 
@@ -90,6 +103,8 @@ def utility_processor():
             notifiche_utente = cur.fetchall()
             conteggio_non_lette = sum(1 for n in notifiche_utente if not n.get('letta'))
 
+            raw_items = []
+
             cur.execute("""
                 SELECT id, titolo, data_scadenza, priorita, ricorrenza, assegnato_a, 'Promemoria' AS origine, '/promemoria' AS url
                 FROM promemoria
@@ -101,9 +116,7 @@ def utility_processor():
                 giorni = (dt_scad - oggi).days if dt_scad else None
                 r['giorni_alla_scadenza'] = giorni
                 r['chiave_item'] = f"promemoria_{r.get('id')}"
-                if giorni is not None and giorni <= 2:
-                    scadenze_imminenti_count += 1
-                assegnati_utente.append(r)
+                raw_items.append(r)
 
             cur.execute("""
                 SELECT id, titolo, COALESCE(NULLIF(data_scadenza, ''), NULLIF(data_fine, ''), data_inizio) AS data_scadenza,
@@ -121,9 +134,7 @@ def utility_processor():
                 etichetta_sez = {'omd': 'OMD', 'lavori_interni': 'Lavori Interni'}.get(sez, 'Agenda')
                 dt_scad = parse_data_flessibile(a.get('data_scadenza'))
                 giorni = (dt_scad - oggi).days if dt_scad else None
-                if giorni is not None and giorni <= 2:
-                    scadenze_imminenti_count += 1
-                assegnati_utente.append({
+                raw_items.append({
                     'id': a.get('id'),
                     'chiave_item': f"agenda_{a.get('id')}",
                     'titolo': a.get('titolo'),
@@ -139,6 +150,14 @@ def utility_processor():
             cur.close()
             conn.close()
 
+            for item in raw_items:
+                if item['chiave_item'] in hidden_keys:
+                    assegnati_nascosti_count += 1
+                    continue
+                if item['giorni_alla_scadenza'] is not None and item['giorni_alla_scadenza'] <= 2:
+                    scadenze_imminenti_count += 1
+                assegnati_utente.append(item)
+
             assegnati_utente.sort(key=lambda item: (
                 item['giorni_alla_scadenza'] is None,
                 item['giorni_alla_scadenza'] if item['giorni_alla_scadenza'] is not None else 999999
@@ -151,6 +170,7 @@ def utility_processor():
         notifiche_utente=notifiche_utente,
         conteggio_notifiche_non_lette=conteggio_non_lette,
         assegnati_utente=assegnati_utente,
+        assegnati_nascosti_count=assegnati_nascosti_count,
         scadenze_imminenti_count=scadenze_imminenti_count,
         is_admin_session=is_admin
     )
@@ -545,6 +565,72 @@ def cancella_tutte_notifiche():
     if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.args.get("ajax") == "1":
         return jsonify({"status": "ok"})
 
+    return redirect(url_for('index'))
+
+@app.route("/nascondi_assegnato", methods=["POST", "GET"])
+def nascondi_assegnato():
+    username = (session.get('username') or '').strip()
+    if not username:
+        return redirect(url_for('login'))
+
+    chiave = (request.form.get("chiave") or request.args.get("chiave") or "").strip()
+    if chiave:
+        hidden_set = _get_hidden_assigned_set(username)
+        hidden_set.add(chiave)
+        _save_hidden_assigned_set(username, hidden_set)
+    return redirect(url_for('index'))
+
+@app.route("/nascondi_tutti_assegnati", methods=["POST", "GET"])
+def nascondi_tutti_assegnati():
+    username = (session.get('username') or '').strip()
+    if not username:
+        return redirect(url_for('login'))
+
+    chiavi_form = request.form.getlist("chiavi[]")
+    hidden_set = _get_hidden_assigned_set(username)
+
+    if chiavi_form:
+        for k in chiavi_form:
+            if k:
+                hidden_set.add(str(k).strip())
+    elif DATABASE_URL:
+        try:
+            conn = get_db_connection()
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT id FROM promemoria
+                WHERE COALESCE(completato, FALSE) = FALSE
+                  AND (LOWER(TRIM(COALESCE(assegnato_a, ''))) = LOWER(%s) OR LOWER(TRIM(COALESCE(assegnato_a, ''))) = 'tutti');
+            """, (username,))
+            for r in cur.fetchall():
+                hidden_set.add(f"promemoria_{r.get('id')}")
+
+            cur.execute("""
+                SELECT id FROM agenda
+                WHERE COALESCE(completato, FALSE) = FALSE
+                  AND (
+                      utenti_visibili ILIKE %s
+                      OR LOWER(TRIM(COALESCE(utenti_visibili, ''))) = 'tutti'
+                      OR LOWER(TRIM(COALESCE(creato_da, ''))) = LOWER(%s)
+                  );
+            """, (f"%{username}%", username))
+            for a in cur.fetchall():
+                hidden_set.add(f"agenda_{a.get('id')}")
+            cur.close()
+            conn.close()
+        except Exception as e:
+            print(f"Errore nascondi_tutti_assegnati: {e}")
+
+    _save_hidden_assigned_set(username, hidden_set)
+    return redirect(url_for('index'))
+
+@app.route("/ripristina_assegnati", methods=["POST", "GET"])
+def ripristina_assegnati():
+    username = (session.get('username') or '').strip()
+    if not username:
+        return redirect(url_for('login'))
+
+    _save_hidden_assigned_set(username, set())
     return redirect(url_for('index'))
 
 @app.route("/")
