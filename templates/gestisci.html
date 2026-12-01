@@ -128,7 +128,7 @@
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-bold">Quantità Attuale</label>
-                                <input type="text" class="form-control bg-light" value="{{ prodotto.quantita or 0 }}" readonly>
+                                <input type="number" class="form-control" name="quantita" min="0" value="{{ prodotto.quantita or 0 }}">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-bold">Soglia Minima</label>
