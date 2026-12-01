@@ -8,6 +8,7 @@ import os
 import csv
 import io
 import re
+from urllib.parse import urlparse, parse_qs, unquote
 from datetime import datetime, timedelta
 import pandas as pd
 import psycopg2
@@ -2834,16 +2835,60 @@ def scanner_globale():
     if request.method == "POST":
         qr_code = request.form.get("qr_code", "").strip()
         if qr_code:
+            # 1) Se il QR contiene un URL con parametro ubicazione= (es. /qr_scaffale?ubicazione=...)
+            if "/qr_scaffale" in qr_code and "ubicazione=" in qr_code:
+                parsed = urlparse(qr_code)
+                ub_list = parse_qs(parsed.query).get("ubicazione", [])
+                if ub_list:
+                    ub_val = unquote(ub_list[0]).strip()
+                    if ub_val:
+                        return redirect(url_for("qr_scaffale", ubicazione=ub_val))
+
+            # 2) Se il QR ha un prefisso esplicito di ubicazione
+            for prefisso in ("UBICAZIONE:", "SCAFFALE:", "POSIZIONE:"):
+                if qr_code.upper().startswith(prefisso):
+                    ub_val = qr_code[len(prefisso):].strip()
+                    if ub_val:
+                        return redirect(url_for("qr_scaffale", ubicazione=ub_val))
+
             conn = get_db_connection()
             cur = conn.cursor()
+
+            # 3) Cerca prima il prodotto per qr_code esatto (o case-insensitive)
             cur.execute("SELECT * FROM prodotti WHERE qr_code = %s;", (qr_code,))
             prodotto = cur.fetchone()
+            if not prodotto:
+                cur.execute("SELECT * FROM prodotti WHERE LOWER(TRIM(qr_code)) = LOWER(%s) LIMIT 1;", (qr_code,))
+                prodotto = cur.fetchone()
+
+            # 4) Se non è un qr_code articolo, controlla se corrisponde a una posizione/ubicazione
+            ubicazione_match = None
+            if not prodotto:
+                cur.execute(
+                    "SELECT posizione FROM prodotti WHERE posizione IS NOT NULL AND TRIM(posizione) ILIKE %s LIMIT 1;",
+                    (qr_code,)
+                )
+                row_ub = cur.fetchone()
+                if row_ub and row_ub.get("posizione"):
+                    ubicazione_match = row_ub["posizione"].strip()
+                else:
+                    cur.execute(
+                        "SELECT posizione FROM prodotti WHERE posizione IS NOT NULL AND TRIM(posizione) ILIKE %s LIMIT 1;",
+                        (f"%{qr_code}%",)
+                    )
+                    row_ub_parziale = cur.fetchone()
+                    if row_ub_parziale and row_ub_parziale.get("posizione"):
+                        ubicazione_match = row_ub_parziale["posizione"].strip()
+
             cur.close()
             conn.close()
+
             if prodotto:
-                return redirect(url_for("gestisci_prodotto", qr_code=qr_code))
-            else:
-                flash(f"Nessun articolo trovato con QR Code: {qr_code}", "error")
+                return redirect(url_for("gestisci_prodotto", qr_code=prodotto["qr_code"]))
+            if ubicazione_match:
+                return redirect(url_for("qr_scaffale", ubicazione=ubicazione_match))
+
+            flash(f"Nessun articolo trovato con QR Code: {qr_code}", "error")
     return render_template("scanner_globale.html")
 
 @app.route("/gestisci/<qr_code>")
