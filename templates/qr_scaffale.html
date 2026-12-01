@@ -42,7 +42,7 @@
 
         .qr-showcase {
             display: inline-flex;
-            padding: 16px;
+            padding: 18px;
             background: #ffffff;
             border: 1.5px solid #cbd5e1;
             border-radius: 18px;
@@ -137,7 +137,7 @@
             /* --- MODALITÀ 1: SOLO QR (Centrato sul foglio) --- */
             body:not(.print-qr-lista) .print-container {
                 display: block !important;
-                margin-top: 4.2cm !important;
+                margin-top: 3.4cm !important;
                 text-align: center !important;
             }
 
@@ -150,7 +150,7 @@
             body:not(.print-qr-lista) .print-qr-box {
                 border: 2px solid #000000 !important;
                 border-radius: 12px !important;
-                padding: 22px 30px !important;
+                padding: 24px 34px !important;
                 background: #ffffff !important;
                 display: inline-block !important;
                 text-align: center !important;
@@ -168,15 +168,15 @@
             }
 
             body:not(.print-qr-lista) .print-qr-box h1 {
-                font-size: 2rem !important;
+                font-size: 2.1rem !important;
                 font-weight: 800 !important;
-                margin: 0 0 6px 0 !important;
+                margin: 0 0 8px 0 !important;
                 line-height: 1.15 !important;
             }
 
             body:not(.print-qr-lista) .print-qr-box .qr-img-wrap {
-                margin: 10px auto !important;
-                padding: 8px !important;
+                margin: 12px auto !important;
+                padding: 10px !important;
                 border: 1.5px solid #000000 !important;
                 border-radius: 8px !important;
                 display: inline-block !important;
@@ -184,13 +184,14 @@
             }
 
             body:not(.print-qr-lista) .print-qr-box img {
-                max-width: 195px !important;
+                max-width: 250px !important;
+                width: 250px !important;
                 height: auto !important;
                 display: block !important;
             }
 
             body:not(.print-qr-lista) .print-qr-box p {
-                font-size: 0.82rem !important;
+                font-size: 0.85rem !important;
                 margin: 8px 0 0 0 !important;
                 font-weight: 600 !important;
             }
@@ -230,7 +231,7 @@
                 margin: 0 !important;
                 display: flex !important;
                 align-items: center !important;
-                gap: 12px !important;
+                gap: 14px !important;
                 text-align: left !important;
             }
 
@@ -245,27 +246,28 @@
 
             body.print-qr-lista .print-qr-box .qr-img-wrap {
                 margin: 0 !important;
-                padding: 3px !important;
+                padding: 4px !important;
                 border: 1.5px solid #000000 !important;
                 border-radius: 6px !important;
                 background: #ffffff !important;
+                flex-shrink: 0 !important;
             }
 
             body.print-qr-lista .print-qr-box img {
-                max-width: 64px !important;
-                width: 64px !important;
-                height: auto !important;
+                max-width: 96px !important;
+                width: 96px !important;
+                height: 96px !important;
                 display: block !important;
             }
 
             body.print-qr-lista .print-qr-box h1 {
-                font-size: 1.25rem !important;
+                font-size: 1.3rem !important;
                 font-weight: 800 !important;
                 margin: 0 0 2px 0 !important;
             }
 
             body.print-qr-lista .print-qr-box p {
-                font-size: 0.68rem !important;
+                font-size: 0.7rem !important;
                 margin: 0 !important;
                 font-weight: 600 !important;
             }
@@ -531,7 +533,7 @@
             <div class="print-qr-box">
                 <div class="qr-img-wrap">
                     <!-- QR code che rappresenta l'ubicazione stessa -->
-                    <img src="https://barcode.tec-it.com/Barcode.ashx?data={{ ubicazione }}&code=QRCode&imagetype=Png&dpi=300" 
+                    <img src="https://barcode.tec-it.com/Barcode.ashx?data={{ ubicazione }}&code=QRCode&imagetype=Png&dpi=400" 
                          alt="QR Ubicazione {{ ubicazione }}" 
                          style="max-width: 250px; height: auto;">
                 </div>
@@ -653,9 +655,9 @@
                 <h2 class="fw-bold mb-3">{{ ubicazione }}</h2>
                 <div class="mb-3">
                     <div class="qr-showcase">
-                        <img src="https://barcode.tec-it.com/Barcode.ashx?data={{ ubicazione }}&code=QRCode&imagetype=Png&dpi=150" 
+                        <img src="https://barcode.tec-it.com/Barcode.ashx?data={{ ubicazione }}&code=QRCode&imagetype=Png&dpi=250" 
                              alt="QR {{ ubicazione }}" 
-                             style="max-width: 156px; height: auto;">
+                             style="width: 210px; max-width: 210px; height: auto;">
                     </div>
                 </div>
                 <p class="text-muted small mb-0">Articoli collocati in questa posizione:</p>
