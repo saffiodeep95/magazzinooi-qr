@@ -1,4 +1,38 @@
-<!DOCTYPE html>
+[09:32, 01/12/2026] Marco Pavan: <!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestisci Articolo - {{ prodotto.nome }} - Gestionale OMG</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f4f6f9; }
+        .navbar { background-color: #1a252f !important; }
+        .card-box { border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); background: #ffffff; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 sticky-…
+[10:08, 01/12/2026] Marco Pavan: <!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestisci Articolo - {{ prodotto.nome }} - Gestionale OMG</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f4f6f9; }
+        .navbar { background-color: #1a252f !important; }
+        .card-box { border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); background: #ffffff; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 sticky-…
+[13:49, 01/12/2026] Marco Pavan: <!DOCTYPE html>
 <html lang="it">
 <head>
     <meta charset="UTF-8">
@@ -299,10 +333,13 @@
             }
 
             body.print-qr-lista .print-lista-title {
-                display: block !important;
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                gap: 8px !important;
                 background: #e9edf2 !important;
                 border-bottom: 1.5px solid #000000 !important;
-                font-size: 0.74rem !important;
+                font-size: 0.72rem !important;
                 font-weight: 800 !important;
                 padding: 4px 10px !important;
                 margin: 0 !important;
@@ -334,6 +371,7 @@
             }
 
             body.print-qr-lista .print-lista-oggetti thead th.print-col-qta,
+            body.print-qr-lista .print-lista-oggetti thead th.print-col-check,
             body.print-qr-lista .print-lista-oggetti thead th.print-col-prelievo,
             body.print-qr-lista .print-lista-oggetti thead th.print-col-data,
             body.print-qr-lista .print-lista-oggetti thead th.print-col-ora,
@@ -368,18 +406,24 @@
             }
 
             body.print-qr-lista .print-col-qr {
-                width: 14% !important;
+                width: 13% !important;
             }
 
             body.print-qr-lista .print-col-nome {
-                width: 34% !important;
+                width: 31% !important;
             }
 
             body.print-qr-lista .print-col-qta {
                 display: table-cell !important;
-                width: 9% !important;
+                width: 8% !important;
                 text-align: center !important;
                 font-weight: 800 !important;
+            }
+
+            body.print-qr-lista .print-col-check {
+                display: table-cell !important;
+                width: 8% !important;
+                text-align: center !important;
             }
 
             body.print-qr-lista .print-col-prelievo {
@@ -390,20 +434,29 @@
 
             body.print-qr-lista .print-col-data {
                 display: table-cell !important;
-                width: 13% !important;
+                width: 12% !important;
                 text-align: center !important;
             }
 
             body.print-qr-lista .print-col-ora {
                 display: table-cell !important;
-                width: 9% !important;
+                width: 8% !important;
                 text-align: center !important;
             }
 
             body.print-qr-lista .print-col-linea {
                 display: table-cell !important;
-                width: 11% !important;
+                width: 10% !important;
                 text-align: center !important;
+            }
+
+            body.print-qr-lista .print-check-box {
+                display: inline-block !important;
+                width: 13px !important;
+                height: 13px !important;
+                border: 1.5px solid #000000 !important;
+                border-radius: 2px !important;
+                vertical-align: middle !important;
             }
 
             body.print-qr-lista .print-write-line {
@@ -482,10 +535,13 @@
             </div>
         </div>
 
-        <!-- LISTA OGGETTI IN STAMPA (QR Code, Nome Articolo, Quantità e campi compilabili a mano) -->
+        <!-- LISTA OGGETTI IN STAMPA (QR Code, Nome Articolo, Quantità, Check Settimanale e campi prelievi) -->
         <div class="only-print print-lista-oggetti text-start">
             <div class="print-lista-title">
-                <i class="fa-solid fa-boxes-stacked me-1"></i> Oggetti presenti in ubicazione {{ ubicazione }} ({{ prodotti|length }} {{ 'oggetto' if prodotti|length == 1 else 'oggetti' }} — {{ ns.totale_qta }} pz) — Registro Prelievi
+                <span>
+                    <i class="fa-solid fa-boxes-stacked me-1"></i> Oggetti presenti in ubicazione {{ ubicazione }} ({{ prodotti|length }} {{ 'oggetto' if prodotti|length == 1 else 'oggetti' }} — {{ ns.totale_qta }} pz) — Check Settimanale &amp; Prelievi
+                </span>
+                <span style="white-space: nowrap;">Check Sett. N°: __ Data: ____</span>
             </div>
             {% if prodotti %}
                 <table class="table table-bordered table-sm align-middle">
@@ -494,6 +550,7 @@
                             <th class="print-col-qr">QR Code</th>
                             <th class="print-col-nome">Nome Articolo</th>
                             <th class="print-col-qta">Q.tà</th>
+                            <th class="print-col-check">Check</th>
                             <th class="print-col-prelievo">Q.tà Prel.</th>
                             <th class="print-col-data">Data Prel.</th>
                             <th class="print-col-ora">Ora</th>
@@ -506,6 +563,7 @@
                             <td class="print-col-qr"><strong>{{ p.qr_code }}</strong></td>
                             <td class="print-col-nome">{{ p.nome }}</td>
                             <td class="print-col-qta"><strong>{{ p.quantita if p.quantita is not none else 0 }}</strong></td>
+                            <td class="print-col-check"><span class="print-check-box"></span></td>
                             <td class="print-col-prelievo"><span class="print-write-line"></span></td>
                             <td class="print-col-data"><span class="print-write-line"></span></td>
                             <td class="print-col-ora"><span class="print-write-line"></span></td>
@@ -515,8 +573,8 @@
                     </tbody>
                 </table>
                 <div class="only-print print-prelievo-footer">
-                    <span>Operatore:</span>
-                    <span>Note / Destinazione:</span>
+                    <span>Operatore / Check:</span>
+                    <span>Esito Check / Note:</span>
                 </div>
             {% else %}
                 <p class="m-2">Nessun articolo registrato in questa ubicazione.</p>
