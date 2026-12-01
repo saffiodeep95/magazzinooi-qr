@@ -103,6 +103,9 @@ def init_db():
                 soglia_minima INT DEFAULT 3
             );
         """)
+        cur.execute("ALTER TABLE prodotti ADD COLUMN IF NOT EXISTS soglia_minima INT DEFAULT 3;")
+        cur.execute("ALTER TABLE prodotti ADD COLUMN IF NOT EXISTS quantita INT DEFAULT 0;")
+        cur.execute("ALTER TABLE prodotti ADD COLUMN IF NOT EXISTS magazzino_pesante INT DEFAULT 0;")
         
         cur.execute("""
             CREATE TABLE IF NOT EXISTS fornitori (
@@ -2874,20 +2877,39 @@ def aggiorna_prodotto(qr_code):
     sap = request.form.get("sap", "")
     posizione = request.form.get("posizione", "")
     peso = request.form.get("peso", "")
-    soglia_minima = int(request.form.get("soglia_minima", 3) or 3)
+
+    qta_raw = request.form.get("quantita")
+    try:
+        quantita = max(0, int(qta_raw)) if qta_raw is not None and str(qta_raw).strip() != "" else None
+    except (ValueError, TypeError):
+        quantita = None
+
+    soglia_raw = request.form.get("soglia_minima")
+    try:
+        soglia_minima = max(0, int(soglia_raw)) if soglia_raw is not None and str(soglia_raw).strip() != "" else 3
+    except (ValueError, TypeError):
+        soglia_minima = 3
+
     flag_sezione = 1 if request.form.get("magazzino_pesante") else 0
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("""
-            UPDATE prodotti 
-            SET nome = %s, sap = %s, posizione = %s, peso = %s, magazzino_pesante = %s, soglia_minima = %s
-            WHERE qr_code = %s;
-        """, (nome, sap, posizione, peso, flag_sezione, soglia_minima, qr_code))
+        if quantita is not None:
+            cur.execute("""
+                UPDATE prodotti 
+                SET nome = %s, sap = %s, posizione = %s, peso = %s, quantita = %s, magazzino_pesante = %s, soglia_minima = %s
+                WHERE qr_code = %s;
+            """, (nome, sap, posizione, peso, quantita, flag_sezione, soglia_minima, qr_code))
+        else:
+            cur.execute("""
+                UPDATE prodotti 
+                SET nome = %s, sap = %s, posizione = %s, peso = %s, magazzino_pesante = %s, soglia_minima = %s
+                WHERE qr_code = %s;
+            """, (nome, sap, posizione, peso, flag_sezione, soglia_minima, qr_code))
         conn.commit()
         cur.close()
         conn.close()
-        registra_log(f"Aggiornato articolo: {nome} (QR: {qr_code})")
+        registra_log(f"Aggiornato articolo: {nome} (QR: {qr_code}, Soglia: {soglia_minima})")
         flash("Articolo aggiornato con successo!", "success")
     except Exception as e:
         flash(f"Errore: {e}", "error")
@@ -2905,7 +2927,8 @@ def aggiungi_prodotto():
     sap = request.form.get("sap", "")
     peso = request.form.get("peso", "")
     quantita = int(request.form.get("quantita", 0) or 0)
-    soglia_minima = int(request.form.get("soglia_minima", 3) or 3)
+    soglia_raw = request.form.get("soglia_minima")
+    soglia_minima = max(0, int(soglia_raw)) if soglia_raw is not None and str(soglia_raw).strip() != "" else 3
     posizione = request.form.get("posizione", "")
     flag_sezione = 1 if request.form.get("magazzino_pesante") else 0
 
