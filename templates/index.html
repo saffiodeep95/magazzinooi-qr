@@ -12,6 +12,8 @@
         .card-box { border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); background: #ffffff; }
         .stat-card { border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.04); background: #ffffff; transition: transform 0.15s ease; }
         .stat-card:hover { transform: translateY(-2px); }
+        .badge-posizione { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+        .badge-posizione:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(13, 110, 253, 0.25); }
 
         @keyframes allarmeScadenza {
             0%, 100% {
@@ -263,7 +265,9 @@
                                 <td>{{ p.sap or '-' }}</td>
                                 <td>
                                     {% if p.posizione %}
-                                        <span class="badge bg-light text-dark border"><i class="fa-solid fa-location-dot me-1 text-primary"></i>{{ p.posizione }}</span>
+                                        <a href="{{ url_for('qr_scaffale', ubicazione=p.posizione) }}" class="badge bg-light text-primary border border-primary-subtle text-decoration-none badge-posizione" title="Apri QR armadio / ubicazione: {{ p.posizione }}">
+                                            <i class="fa-solid fa-location-dot me-1 text-primary"></i>{{ p.posizione }} <i class="fa-solid fa-qrcode ms-1 small"></i>
+                                        </a>
                                     {% else %}
                                         <span class="text-muted small">-</span>
                                     {% endif %}
