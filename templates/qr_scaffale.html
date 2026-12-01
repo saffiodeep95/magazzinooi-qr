@@ -515,10 +515,10 @@
                 <span>{{ ubicazione }}</span>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" onclick="stampaScaffale('solo-qr')" class="btn btn-primary btn-sm px-3 py-2 fw-semibold rounded-3">
+                <button type="button" id="btn-stampa-solo-qr" onclick="stampaScaffale('solo-qr')" class="btn btn-primary btn-sm px-3 py-2 fw-semibold rounded-3">
                     <i class="fa-solid fa-qrcode me-1"></i> Stampa solo QR
                 </button>
-                <button type="button" onclick="stampaScaffale('qr-lista')" class="btn btn-dark btn-sm px-3 py-2 fw-semibold rounded-3">
+                <button type="button" id="btn-stampa-qr-lista" onclick="stampaScaffale('qr-lista')" class="btn btn-dark btn-sm px-3 py-2 fw-semibold rounded-3">
                     <i class="fa-solid fa-print me-1"></i> Stampa QR + Lista oggetti
                 </button>
             </div>
@@ -722,21 +722,24 @@
 
     <script>
         function popolaDateSettimane() {
-            const headers = document.querySelectorAll("#tabella-check-settimanali thead th.wk-date-th");
-            if (!headers.length) return;
+            try {
+                const headers = document.querySelectorAll("#tabella-check-settimanali thead th.wk-date-th");
+                if (!headers || !headers.length) return;
 
-            const base = new Date();
-            // Allinea al lunedì della settimana corrente
-            const day = base.getDay();
-            const diffToMonday = (day === 0 ? -6 : 1 - day);
-            const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMonday);
+                const base = new Date();
+                const day = base.getDay();
+                const diffToMonday = (day === 0 ? -6 : 1 - day);
+                const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMonday);
 
-            headers.forEach((th, idx) => {
-                const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + (idx * 7));
-                const gg = String(d.getDate()).padStart(2, "0");
-                const mm = String(d.getMonth() + 1).padStart(2, "0");
-                th.textContent = ${gg}/${mm};
-            });
+                headers.forEach((th, idx) => {
+                    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + (idx * 7));
+                    const gg = String(d.getDate()).padStart(2, "0");
+                    const mm = String(d.getMonth() + 1).padStart(2, "0");
+                    th.textContent = ${gg}/${mm};
+                });
+            } catch (e) {
+                console.warn("Errore aggiornamento date settimanali:", e);
+            }
         }
 
         function stampaScaffale(modalita) {
@@ -747,13 +750,33 @@
             } else {
                 document.body.classList.add("print-solo-qr");
             }
-            window.print();
+
+            if (typeof window.print === "function") {
+                window.print();
+            }
+
             setTimeout(() => {
                 document.body.classList.remove("print-solo-qr", "print-qr-lista");
-            }, 500);
+            }, 600);
         }
 
-        popolaDateSettimane();
+        document.addEventListener("DOMContentLoaded", function () {
+            popolaDateSettimane();
+            const btnSoloQr = document.getElementById("btn-stampa-solo-qr");
+            const btnQrLista = document.getElementById("btn-stampa-qr-lista");
+            if (btnSoloQr) {
+                btnSoloQr.addEventListener("click", function (ev) {
+                    ev.preventDefault();
+                    stampaScaffale("solo-qr");
+                });
+            }
+            if (btnQrLista) {
+                btnQrLista.addEventListener("click", function (ev) {
+                    ev.preventDefault();
+                    stampaScaffale("qr-lista");
+                });
+            }
+        });
     </script>
 
     <!-- Bootstrap 5 JS -->
