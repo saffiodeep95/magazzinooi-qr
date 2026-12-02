@@ -307,7 +307,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                 <div>
                     <h5 class="mb-0 fw-bold"><i class="fas fa-wrench text-warning me-2"></i>Riparazioni, Sostituzione Componenti &amp; Modifiche Migliorative</h5>
-                    <small class="text-muted">Eventi e note da ricordare in futuro, filtrabili per zona inserita e parole chiave.</small>
+                    <small class="text-muted">Eventi e note da ricordare in futuro, filtrabili per zona, tecnici, tipo o parole chiave.</small>
                 </div>
                 <button type="button" class="btn btn-warning btn-sm fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#modalNuovaNotaManutenzione">
                     <i class="fas fa-plus me-1"></i> Nuova Nota / Evento
@@ -335,10 +335,10 @@
                     </select>
                 </div>
                 <div class="col-md-5">
-                    <label for="filtroParoleChiave" class="form-label small fw-bold mb-1">Parole chiave</label>
+                    <label for="filtroParoleChiave" class="form-label small fw-bold mb-1">Parole chiave / Tecnici</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text"><i class="fas fa-search"></i></span>
-                        <input type="text" id="filtroParoleChiave" class="form-control" placeholder="Cerca per parola chiave, componente o nota..." oninput="filtraNoteManutenzione()">
+                        <input type="text" id="filtroParoleChiave" class="form-control" placeholder="Cerca per tecnico, parola chiave, componente o nota..." oninput="filtraNoteManutenzione()">
                         <button type="button" class="btn btn-outline-secondary" onclick="resetFiltriNote()">Reset</button>
                     </div>
                 </div>
@@ -348,21 +348,23 @@
                 <table class="table table-hover align-middle mb-0" id="tabellaNoteManutenzione">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 120px;">Data</th>
-                            <th style="width: 170px;">Zona</th>
-                            <th style="width: 195px;">Tipo</th>
+                            <th style="width: 115px;">Data</th>
+                            <th style="width: 145px;">Zona</th>
+                            <th style="width: 185px;">Tipo</th>
                             <th>Evento / Componenti / Note Future</th>
-                            <th style="width: 190px;">Parole chiave</th>
-                            <th class="text-end" style="width: 115px;">Azioni</th>
+                            <th style="width: 185px;">Tecnici</th>
+                            <th style="width: 170px;">Parole chiave</th>
+                            <th class="text-end" style="width: 105px;">Azioni</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for n in note_manutenzione|default([]) %}
                         {% set tipo_label = n.tipo_intervento if (n.tipo_intervento and n.tipo_intervento|lower != 'manutenzione particolare') else 'Modifica migliorativa' %}
+                        {% set tecnici_val = n.tecnici or n.tecnici_esecutori or n.eseguito_da or '' %}
                         <tr class="riga-nota-manutenzione"
                             data-zona="{{ (n.zona or '')|lower }}"
                             data-tipo="{{ (tipo_label or '')|lower }}"
-                            data-testo="{{ ((n.titolo or '') ~ ' ' ~ (n.zona or '') ~ ' ' ~ (tipo_label or '') ~ ' ' ~ (n.componenti or '') ~ ' ' ~ (n.parole_chiave or '') ~ ' ' ~ (n.descrizione or ''))|lower }}">
+                            data-testo="{{ ((n.titolo or '') ~ ' ' ~ (n.zona or '') ~ ' ' ~ (tipo_label or '') ~ ' ' ~ (n.componenti or '') ~ ' ' ~ (tecnici_val or '') ~ ' ' ~ (n.parole_chiave or '') ~ ' ' ~ (n.descrizione or ''))|lower }}">
                             <td><small class="fw-bold">{{ n.data_scadenza or n.data_inizio or '-' }}</small></td>
                             <td><span class="badge bg-dark">{{ n.zona or 'Non specificata' }}</span></td>
                             <td><span class="badge bg-info text-dark">{{ tipo_label }}</span></td>
@@ -373,6 +375,13 @@
                                 {% endif %}
                                 {% if n.descrizione %}
                                     <br><small class="text-muted">{{ n.descrizione }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if tecnici_val %}
+                                    <small class="fw-semibold text-dark"><i class="fas fa-user-hard-hat me-1 text-warning"></i>{{ tecnici_val }}</small>
+                                {% else %}
+                                    <span class="text-muted small">-</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -410,6 +419,7 @@
                                         <div class="modal-body text-start">
                                             <input type="hidden" name="sezione_target" value="agenda">
                                             <input type="hidden" name="categoria_voce" value="nota_manutenzione">
+                                            <input type="hidden" name="invia_notifica" value="0">
 
                                             <div class="row">
                                                 <div class="col-md-6 mb-3">
@@ -435,6 +445,19 @@
                                                     <label class="form-label fw-bold">Data Evento / Promemoria Futuro</label>
                                                     <input type="date" class="form-control" name="data_scadenza" value="{{ n.data_scadenza or n.data_inizio or '' }}">
                                                 </div>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label class="form-label fw-bold">Tecnici che hanno eseguito il lavoro (elenco senza invio notifiche)</label>
+                                                <div class="border p-2 rounded bg-light" style="max-height: 150px; overflow-y: auto;">
+                                                    {% for u in utenti|default([]) %}
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="checkbox" name="tecnici_elenco[]" value="{{ u.username }}" id="mod_tec_{{ n.id }}_{{ loop.index }}" {% if u.username in tecnici_val %}checked{% endif %}>
+                                                        <label class="form-check-label" for="mod_tec_{{ n.id }}_{{ loop.index }}">{{ u.username }}</label>
+                                                    </div>
+                                                    {% endfor %}
+                                                </div>
+                                                <input type="text" class="form-control form-control-sm mt-2" name="tecnici_extra" value="{{ tecnici_val }}" placeholder="Altri tecnici o testo libero (opzionale)...">
                                             </div>
 
                                             <div class="row">
@@ -463,7 +486,7 @@
                         </div>
                         {% else %}
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">
+                            <td colspan="7" class="text-center text-muted py-4">
                                 <i class="fas fa-info-circle me-1"></i> Nessuna nota di riparazione, sostituzione o modifica migliorativa registrata.
                             </td>
                         </tr>
@@ -485,6 +508,7 @@
                         <div class="modal-body text-start">
                             <input type="hidden" name="sezione_target" value="agenda">
                             <input type="hidden" name="categoria_voce" value="nota_manutenzione">
+                            <input type="hidden" name="invia_notifica" value="0">
 
                             <div class="row">
                                 <div class="col-md-6 mb-3">
@@ -515,6 +539,19 @@
                                     <label for="nota_data" class="form-label fw-bold">Data Evento / Promemoria Futuro</label>
                                     <input type="date" class="form-control" id="nota_data" name="data_scadenza">
                                 </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Tecnici che hanno eseguito il lavoro (elenco senza invio notifiche)</label>
+                                <div class="border p-2 rounded bg-light" style="max-height: 150px; overflow-y: auto;">
+                                    {% for u in utenti|default([]) %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="tecnici_elenco[]" value="{{ u.username }}" id="nuova_tec_{{ loop.index }}">
+                                        <label class="form-check-label" for="nuova_tec_{{ loop.index }}">{{ u.username }}</label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                <input type="text" class="form-control form-control-sm mt-2" id="nota_tecnici_extra" name="tecnici_extra" placeholder="Altri tecnici esterni o note aggiuntive (opzionale)...">
                             </div>
 
                             <div class="row">
