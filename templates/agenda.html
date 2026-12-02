@@ -16,7 +16,7 @@
 </head>
 <body class="bg-light">
 
-    <!-- Navbar principale (Con OMD, Lavori Interni e Agenda) -->
+    <!-- Navbar principale (Con OMD, Lavori Interni, Agenda e Note, Riparazioni & Modifiche Migliorative) -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm py-2 sticky-top">
         <div class="container-fluid px-3">
             <a class="navbar-brand fw-bold fs-6 text-white" href="{{ url_for('index') }}"><i class="fas fa-industry me-2 text-primary"></i>Gestionale OMG</a>
@@ -35,7 +35,24 @@
                     <li class="nav-item"><a class="nav-link text-white-50 {% if sezione_corrente == 'lavori_interni' %}active fw-bold text-white bg-secondary rounded{% endif %}" href="{{ url_for('agenda', sezione='lavori_interni') }}"><i class="fas fa-tools me-1"></i> Lavori Interni</a></li>
                     {% endif %}
 
-                    <li class="nav-item"><a class="nav-link text-white-50 {% if sezione_corrente == 'agenda' %}active fw-bold text-white bg-secondary rounded{% endif %}" href="{{ url_for('agenda', sezione='agenda') }}"><i class="fas fa-calendar-alt me-1"></i> Agenda</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link text-white-50 {% if sezione_corrente == 'agenda' %}active fw-bold text-white bg-secondary rounded{% endif %}"
+                           href="{{ url_for('agenda', sezione='agenda') }}"
+                           onclick="if (document.getElementById('vista-note')) { mostraVistaAgenda('attivita'); return false; }">
+                            <i class="fas fa-calendar-alt me-1"></i> Agenda
+                        </a>
+                    </li>
+
+                    {% if sezione_corrente == 'agenda' %}
+                    <li class="nav-item">
+                        <a class="nav-link text-warning fw-semibold"
+                           id="nav-note-link"
+                           href="{{ url_for('agenda', sezione='agenda', vista='note') }}"
+                           onclick="if (document.getElementById('vista-note')) { mostraVistaAgenda('note'); return false; }">
+                            <i class="fas fa-wrench me-1"></i> Note, Riparazioni &amp; Modifiche Migliorative
+                        </a>
+                    </li>
+                    {% endif %}
                 </ul>
 
                 <ul class="navbar-nav ms-auto align-items-center">
@@ -59,13 +76,26 @@
             {% endif %}
         {% endwith %}
 
-        <!-- Intestazione e Pulsanti principali -->
+        <!-- Intestazione in alto: Titolo, Switch rapido vicino ad Agenda e Pulsanti principali -->
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h2>
-                <i class="fas fa-calendar-check text-primary me-2"></i> 
-                {{ titolo_sezione }} 
-                <span class="fs-6 text-muted">({{ 'Completate' if filtro_stato == 'completate' else 'Attive' }})</span>
-            </h2>
+            <div class="d-flex align-items-center flex-wrap gap-3">
+                <h2 class="mb-0">
+                    <i class="fas fa-calendar-check text-primary me-2"></i> 
+                    {{ titolo_sezione }} 
+                    <span class="fs-6 text-muted">({{ 'Completate' if filtro_stato == 'completate' else 'Attive' }})</span>
+                </h2>
+
+                {% if sezione_corrente == 'agenda' %}
+                <div class="btn-group" role="group" aria-label="Sezioni Agenda e Note">
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold active" id="tab-attivita-btn" onclick="mostraVistaAgenda('attivita')">
+                        <i class="fas fa-list-check me-1"></i> Attività Agenda
+                    </button>
+                    <button type="button" class="btn btn-outline-warning btn-sm fw-semibold text-dark" id="tab-note-btn" onclick="mostraVistaAgenda('note')">
+                        <i class="fas fa-wrench me-1"></i> Note, Riparazioni &amp; Modifiche Migliorative
+                    </button>
+                </div>
+                {% endif %}
+            </div>
             
             <div class="d-flex gap-2">
                 {% if filtro_stato == 'completate' %}
@@ -87,22 +117,6 @@
                 {% endif %}
             </div>
         </div>
-
-        <!-- Sezione separata sotto Agenda: Attività vs Note, Riparazioni & Manutenzioni -->
-        {% if sezione_corrente == 'agenda' %}
-        <ul class="nav nav-pills mb-3 gap-2">
-            <li class="nav-item">
-                <button type="button" class="nav-link active fw-semibold" id="tab-attivita-btn" onclick="mostraVistaAgenda('attivita')">
-                    <i class="fas fa-list-check me-1"></i> Attività Agenda
-                </button>
-            </li>
-            <li class="nav-item">
-                <button type="button" class="nav-link fw-semibold" id="tab-note-btn" onclick="mostraVistaAgenda('note')">
-                    <i class="fas fa-wrench me-1"></i> Note, Riparazioni &amp; Manutenzioni
-                </button>
-            </li>
-        </ul>
-        {% endif %}
 
         <!-- VISTA 1: TABELLA ATTIVITÀ -->
         <div id="vista-attivita" class="table-container p-3">
@@ -287,12 +301,12 @@
             </div>
         </div>
 
-        <!-- VISTA 2: SEZIONE SEPARATA NOTE, RIPARAZIONI & MANUTENZIONI (SOTTO AGENDA) -->
+        <!-- VISTA 2: NOTE, RIPARAZIONI & MODIFICHE MIGLIORATIVE -->
         {% if sezione_corrente == 'agenda' %}
         <div id="vista-note" class="table-container p-3 d-none">
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                 <div>
-                    <h5 class="mb-0 fw-bold"><i class="fas fa-wrench text-warning me-2"></i>Riparazioni, Sostituzione Componenti &amp; Manutenzioni Particolari</h5>
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-wrench text-warning me-2"></i>Riparazioni, Sostituzione Componenti &amp; Modifiche Migliorative</h5>
                     <small class="text-muted">Eventi e note da ricordare in futuro, filtrabili per zona inserita e parole chiave.</small>
                 </div>
                 <button type="button" class="btn btn-warning btn-sm fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#modalNuovaNotaManutenzione">
@@ -317,7 +331,7 @@
                         <option value="">-- Tutti i tipi --</option>
                         <option value="riparazione">Riparazione</option>
                         <option value="sostituzione componente">Sostituzione componente</option>
-                        <option value="manutenzione particolare">Manutenzione particolare</option>
+                        <option value="modifica migliorativa">Modifica migliorativa</option>
                     </select>
                 </div>
                 <div class="col-md-5">
@@ -336,7 +350,7 @@
                         <tr>
                             <th style="width: 120px;">Data</th>
                             <th style="width: 170px;">Zona</th>
-                            <th style="width: 180px;">Tipo</th>
+                            <th style="width: 195px;">Tipo</th>
                             <th>Evento / Componenti / Note Future</th>
                             <th style="width: 190px;">Parole chiave</th>
                             <th class="text-end" style="width: 115px;">Azioni</th>
@@ -344,13 +358,14 @@
                     </thead>
                     <tbody>
                         {% for n in note_manutenzione|default([]) %}
+                        {% set tipo_label = n.tipo_intervento if (n.tipo_intervento and n.tipo_intervento|lower != 'manutenzione particolare') else 'Modifica migliorativa' %}
                         <tr class="riga-nota-manutenzione"
                             data-zona="{{ (n.zona or '')|lower }}"
-                            data-tipo="{{ (n.tipo_intervento or '')|lower }}"
-                            data-testo="{{ ((n.titolo or '') ~ ' ' ~ (n.zona or '') ~ ' ' ~ (n.tipo_intervento or '') ~ ' ' ~ (n.componenti or '') ~ ' ' ~ (n.parole_chiave or '') ~ ' ' ~ (n.descrizione or ''))|lower }}">
+                            data-tipo="{{ (tipo_label or '')|lower }}"
+                            data-testo="{{ ((n.titolo or '') ~ ' ' ~ (n.zona or '') ~ ' ' ~ (tipo_label or '') ~ ' ' ~ (n.componenti or '') ~ ' ' ~ (n.parole_chiave or '') ~ ' ' ~ (n.descrizione or ''))|lower }}">
                             <td><small class="fw-bold">{{ n.data_scadenza or n.data_inizio or '-' }}</small></td>
                             <td><span class="badge bg-dark">{{ n.zona or 'Non specificata' }}</span></td>
-                            <td><span class="badge bg-info text-dark">{{ n.tipo_intervento or 'Manutenzione particolare' }}</span></td>
+                            <td><span class="badge bg-info text-dark">{{ tipo_label }}</span></td>
                             <td>
                                 <strong>{{ n.titolo }}</strong>
                                 {% if n.componenti %}
@@ -406,7 +421,7 @@
                                                     <select class="form-select" name="tipo_intervento" required>
                                                         <option value="Riparazione" {% if n.tipo_intervento == 'Riparazione' %}selected{% endif %}>Riparazione</option>
                                                         <option value="Sostituzione componente" {% if n.tipo_intervento == 'Sostituzione componente' %}selected{% endif %}>Sostituzione componente</option>
-                                                        <option value="Manutenzione particolare" {% if (n.tipo_intervento or 'Manutenzione particolare') == 'Manutenzione particolare' %}selected{% endif %}>Manutenzione particolare</option>
+                                                        <option value="Modifica migliorativa" {% if (n.tipo_intervento or 'Modifica migliorativa') in ['Modifica migliorativa', 'Manutenzione particolare'] %}selected{% endif %}>Modifica migliorativa</option>
                                                     </select>
                                                 </div>
                                             </div>
@@ -449,7 +464,7 @@
                         {% else %}
                         <tr>
                             <td colspan="6" class="text-center text-muted py-4">
-                                <i class="fas fa-info-circle me-1"></i> Nessuna nota di riparazione, sostituzione o manutenzione particolare registrata.
+                                <i class="fas fa-info-circle me-1"></i> Nessuna nota di riparazione, sostituzione o modifica migliorativa registrata.
                             </td>
                         </tr>
                         {% endfor %}
@@ -458,7 +473,7 @@
             </div>
         </div>
 
-        <!-- MODALE NUOVA NOTA / RIPARAZIONE / SOSTITUZIONE / MANUTENZIONE PARTICOLARE -->
+        <!-- MODALE NUOVA NOTA / RIPARAZIONE / SOSTITUZIONE / MODIFICA MIGLIORATIVA -->
         <div class="modal fade" id="modalNuovaNotaManutenzione" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-lg">
                 <div class="modal-content">
@@ -486,7 +501,7 @@
                                     <select class="form-select" id="nota_tipo" name="tipo_intervento" required>
                                         <option value="Riparazione">Riparazione</option>
                                         <option value="Sostituzione componente">Sostituzione componente</option>
-                                        <option value="Manutenzione particolare" selected>Manutenzione particolare</option>
+                                        <option value="Modifica migliorativa" selected>Modifica migliorativa</option>
                                     </select>
                                 </div>
                             </div>
@@ -615,18 +630,25 @@
             var vNote = document.getElementById("vista-note");
             var bAtt = document.getElementById("tab-attivita-btn");
             var bNote = document.getElementById("tab-note-btn");
+            var navNote = document.getElementById("nav-note-link");
             if (!vAtt || !vNote || !bAtt || !bNote) return;
 
             if (vista === "note") {
                 vAtt.classList.add("d-none");
                 vNote.classList.remove("d-none");
-                bNote.classList.add("active");
-                bAtt.classList.remove("active");
+                bNote.classList.remove("btn-outline-warning", "text-dark");
+                bNote.classList.add("btn-warning", "text-dark", "active");
+                bAtt.classList.remove("btn-primary", "active");
+                bAtt.classList.add("btn-outline-primary");
+                if (navNote) navNote.classList.add("active", "bg-warning", "text-dark", "rounded");
             } else {
                 vNote.classList.add("d-none");
                 vAtt.classList.remove("d-none");
-                bAtt.classList.add("active");
-                bNote.classList.remove("active");
+                bAtt.classList.remove("btn-outline-primary");
+                bAtt.classList.add("btn-primary", "active");
+                bNote.classList.remove("btn-warning", "active");
+                bNote.classList.add("btn-outline-warning", "text-dark");
+                if (navNote) navNote.classList.remove("active", "bg-warning", "text-dark", "rounded");
             }
         }
 
