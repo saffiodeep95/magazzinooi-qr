@@ -60,7 +60,7 @@
         {% endwith %}
 
         <!-- Intestazione e Pulsanti principali -->
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h2>
                 <i class="fas fa-calendar-check text-primary me-2"></i> 
                 {{ titolo_sezione }} 
@@ -88,8 +88,24 @@
             </div>
         </div>
 
-        <!-- Tabella Attività -->
-        <div class="table-container p-3">
+        <!-- Sezione separata sotto Agenda: Attività vs Note, Riparazioni & Manutenzioni -->
+        {% if sezione_corrente == 'agenda' %}
+        <ul class="nav nav-pills mb-3 gap-2">
+            <li class="nav-item">
+                <button type="button" class="nav-link active fw-semibold" id="tab-attivita-btn" onclick="mostraVistaAgenda('attivita')">
+                    <i class="fas fa-list-check me-1"></i> Attività Agenda
+                </button>
+            </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link fw-semibold" id="tab-note-btn" onclick="mostraVistaAgenda('note')">
+                    <i class="fas fa-wrench me-1"></i> Note, Riparazioni &amp; Manutenzioni
+                </button>
+            </li>
+        </ul>
+        {% endif %}
+
+        <!-- VISTA 1: TABELLA ATTIVITÀ -->
+        <div id="vista-attivita" class="table-container p-3">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
@@ -194,6 +210,7 @@
                                         </div>
                                         <div class="modal-body text-start">
                                             <input type="hidden" name="sezione_target" value="{{ sezione_corrente }}">
+                                            <input type="hidden" name="categoria_voce" value="attivita">
                                             
                                             <div class="mb-3">
                                                 <label class="form-label fw-bold">Titolo Attività *</label>
@@ -270,6 +287,247 @@
             </div>
         </div>
 
+        <!-- VISTA 2: SEZIONE SEPARATA NOTE, RIPARAZIONI & MANUTENZIONI (SOTTO AGENDA) -->
+        {% if sezione_corrente == 'agenda' %}
+        <div id="vista-note" class="table-container p-3 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div>
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-wrench text-warning me-2"></i>Riparazioni, Sostituzione Componenti &amp; Manutenzioni Particolari</h5>
+                    <small class="text-muted">Eventi e note da ricordare in futuro, filtrabili per zona inserita e parole chiave.</small>
+                </div>
+                <button type="button" class="btn btn-warning btn-sm fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#modalNuovaNotaManutenzione">
+                    <i class="fas fa-plus me-1"></i> Nuova Nota / Evento
+                </button>
+            </div>
+
+            <!-- Barra Filtri: Zona + Tipo + Parole chiave -->
+            <div class="row g-2 mb-3 p-2 bg-light border rounded">
+                <div class="col-md-4">
+                    <label for="filtroZona" class="form-label small fw-bold mb-1">Filtra per Zona</label>
+                    <select id="filtroZona" class="form-select form-select-sm" onchange="filtraNoteManutenzione()">
+                        <option value="">-- Tutte le zone --</option>
+                        {% for z in zone_disponibili|default([]) %}
+                            <option value="{{ z|lower }}">{{ z }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="filtroTipo" class="form-label small fw-bold mb-1">Tipo Intervento</label>
+                    <select id="filtroTipo" class="form-select form-select-sm" onchange="filtraNoteManutenzione()">
+                        <option value="">-- Tutti i tipi --</option>
+                        <option value="riparazione">Riparazione</option>
+                        <option value="sostituzione componente">Sostituzione componente</option>
+                        <option value="manutenzione particolare">Manutenzione particolare</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label for="filtroParoleChiave" class="form-label small fw-bold mb-1">Parole chiave</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" id="filtroParoleChiave" class="form-control" placeholder="Cerca per parola chiave, componente o nota..." oninput="filtraNoteManutenzione()">
+                        <button type="button" class="btn btn-outline-secondary" onclick="resetFiltriNote()">Reset</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tabellaNoteManutenzione">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 120px;">Data</th>
+                            <th style="width: 170px;">Zona</th>
+                            <th style="width: 180px;">Tipo</th>
+                            <th>Evento / Componenti / Note Future</th>
+                            <th style="width: 190px;">Parole chiave</th>
+                            <th class="text-end" style="width: 115px;">Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for n in note_manutenzione|default([]) %}
+                        <tr class="riga-nota-manutenzione"
+                            data-zona="{{ (n.zona or '')|lower }}"
+                            data-tipo="{{ (n.tipo_intervento or '')|lower }}"
+                            data-testo="{{ ((n.titolo or '') ~ ' ' ~ (n.zona or '') ~ ' ' ~ (n.tipo_intervento or '') ~ ' ' ~ (n.componenti or '') ~ ' ' ~ (n.parole_chiave or '') ~ ' ' ~ (n.descrizione or ''))|lower }}">
+                            <td><small class="fw-bold">{{ n.data_scadenza or n.data_inizio or '-' }}</small></td>
+                            <td><span class="badge bg-dark">{{ n.zona or 'Non specificata' }}</span></td>
+                            <td><span class="badge bg-info text-dark">{{ n.tipo_intervento or 'Manutenzione particolare' }}</span></td>
+                            <td>
+                                <strong>{{ n.titolo }}</strong>
+                                {% if n.componenti %}
+                                    <br><small class="text-primary"><i class="fas fa-cog me-1"></i>Componenti: {{ n.componenti }}</small>
+                                {% endif %}
+                                {% if n.descrizione %}
+                                    <br><small class="text-muted">{{ n.descrizione }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if n.parole_chiave %}
+                                    <small class="text-secondary"><i class="fas fa-tags me-1"></i>{{ n.parole_chiave }}</small>
+                                {% else %}
+                                    <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalModificaNota{{ n.id }}" title="Modifica nota">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    {% if session.get('is_admin') %}
+                                    <form action="{{ url_for('elimina_agenda', agenda_id=n.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Eliminare questa nota?');">
+                                        <button type="submit" class="btn btn-outline-danger" title="Elimina nota">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- MODALE MODIFICA NOTA MANUTENZIONE -->
+                        <div class="modal fade" id="modalModificaNota{{ n.id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-lg">
+                                <div class="modal-content">
+                                    <form action="{{ url_for('modifica_agenda', agenda_id=n.id) }}" method="POST">
+                                        <div class="modal-header bg-warning text-dark">
+                                            <h5 class="modal-title fw-bold"><i class="fas fa-edit me-2"></i>Modifica Nota / Evento #{{ n.id }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body text-start">
+                                            <input type="hidden" name="sezione_target" value="agenda">
+                                            <input type="hidden" name="categoria_voce" value="nota_manutenzione">
+
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label fw-bold">Zona *</label>
+                                                    <input type="text" class="form-control" name="zona" value="{{ n.zona or '' }}" list="listaZoneSuggerite" required>
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label fw-bold">Tipo Evento *</label>
+                                                    <select class="form-select" name="tipo_intervento" required>
+                                                        <option value="Riparazione" {% if n.tipo_intervento == 'Riparazione' %}selected{% endif %}>Riparazione</option>
+                                                        <option value="Sostituzione componente" {% if n.tipo_intervento == 'Sostituzione componente' %}selected{% endif %}>Sostituzione componente</option>
+                                                        <option value="Manutenzione particolare" {% if (n.tipo_intervento or 'Manutenzione particolare') == 'Manutenzione particolare' %}selected{% endif %}>Manutenzione particolare</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label fw-bold">Titolo / Sintesi *</label>
+                                                    <input type="text" class="form-control" name="titolo" value="{{ n.titolo }}" required>
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label fw-bold">Data Evento / Promemoria Futuro</label>
+                                                    <input type="date" class="form-control" name="data_scadenza" value="{{ n.data_scadenza or n.data_inizio or '' }}">
+                                                </div>
+                                            </div>
+
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label fw-bold">Componenti Sostituiti / Coinvolti</label>
+                                                    <input type="text" class="form-control" name="componenti" value="{{ n.componenti or '' }}">
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label fw-bold">Parole Chiave</label>
+                                                    <input type="text" class="form-control" name="parole_chiave" value="{{ n.parole_chiave or '' }}">
+                                                </div>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label class="form-label fw-bold">Note &amp; Dettagli da Ricordare in Futuro</label>
+                                                <textarea class="form-control" name="descrizione" rows="3">{{ n.descrizione or '' }}</textarea>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                                            <button type="submit" class="btn btn-warning fw-bold text-dark"><i class="fas fa-save me-1"></i>Salva Modifiche</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="fas fa-info-circle me-1"></i> Nessuna nota di riparazione, sostituzione o manutenzione particolare registrata.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- MODALE NUOVA NOTA / RIPARAZIONE / SOSTITUZIONE / MANUTENZIONE PARTICOLARE -->
+        <div class="modal fade" id="modalNuovaNotaManutenzione" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <form action="{{ url_for('agenda') }}" method="POST" onsubmit="aggiungiZonaAlFiltroSeNuova()">
+                        <div class="modal-header bg-warning text-dark">
+                            <h5 class="modal-title fw-bold"><i class="fas fa-wrench me-2"></i>Nuova Nota / Evento Manutenzione</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body text-start">
+                            <input type="hidden" name="sezione_target" value="agenda">
+                            <input type="hidden" name="categoria_voce" value="nota_manutenzione">
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="nota_zona" class="form-label fw-bold">Zona (scrivi tu il nome) *</label>
+                                    <input type="text" class="form-control" id="nota_zona" name="zona" list="listaZoneSuggerite" required placeholder="Scrivi il nome della zona...">
+                                    <datalist id="listaZoneSuggerite">
+                                        {% for z in zone_disponibili|default([]) %}
+                                            <option value="{{ z }}">
+                                        {% endfor %}
+                                    </datalist>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="nota_tipo" class="form-label fw-bold">Tipo Evento *</label>
+                                    <select class="form-select" id="nota_tipo" name="tipo_intervento" required>
+                                        <option value="Riparazione">Riparazione</option>
+                                        <option value="Sostituzione componente">Sostituzione componente</option>
+                                        <option value="Manutenzione particolare" selected>Manutenzione particolare</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="nota_titolo" class="form-label fw-bold">Titolo / Sintesi *</label>
+                                    <input type="text" class="form-control" id="nota_titolo" name="titolo" required placeholder="Sintesi dell'intervento o da ricordare...">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="nota_data" class="form-label fw-bold">Data Evento / Promemoria Futuro</label>
+                                    <input type="date" class="form-control" id="nota_data" name="data_scadenza">
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="nota_componenti" class="form-label fw-bold">Componenti Sostituiti / Coinvolti</label>
+                                    <input type="text" class="form-control" id="nota_componenti" name="componenti" placeholder="Componenti sostituiti o interessati...">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="nota_parole_chiave" class="form-label fw-bold">Parole Chiave</label>
+                                    <input type="text" class="form-control" id="nota_parole_chiave" name="parole_chiave" placeholder="Parole chiave separate da spazio o virgola...">
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="nota_descrizione" class="form-label fw-bold">Note &amp; Dettagli da Ricordare in Futuro</label>
+                                <textarea class="form-control" id="nota_descrizione" name="descrizione" rows="3" placeholder="Dettagli dell'intervento e promemoria per il futuro..."></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                            <button type="submit" class="btn btn-warning fw-bold text-dark"><i class="fas fa-save me-1"></i>Salva Nota</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
     </div>
 
     <!-- MODALE NUOVA ATTIVITÀ (SENZA SPUNTA DI DEFAULT) -->
@@ -283,6 +541,7 @@
                     </div>
                     <div class="modal-body text-start">
                         <input type="hidden" name="sezione_target" value="{{ sezione_corrente }}">
+                        <input type="hidden" name="categoria_voce" value="attivita">
 
                         <div class="mb-3">
                             <label for="titolo" class="form-label fw-bold">Titolo Attività *</label>
@@ -349,6 +608,82 @@
             </div>
         </div>
     </div>
+
+    <script>
+        function mostraVistaAgenda(vista) {
+            var vAtt = document.getElementById("vista-attivita");
+            var vNote = document.getElementById("vista-note");
+            var bAtt = document.getElementById("tab-attivita-btn");
+            var bNote = document.getElementById("tab-note-btn");
+            if (!vAtt || !vNote || !bAtt || !bNote) return;
+
+            if (vista === "note") {
+                vAtt.classList.add("d-none");
+                vNote.classList.remove("d-none");
+                bNote.classList.add("active");
+                bAtt.classList.remove("active");
+            } else {
+                vNote.classList.add("d-none");
+                vAtt.classList.remove("d-none");
+                bAtt.classList.add("active");
+                bNote.classList.remove("active");
+            }
+        }
+
+        function filtraNoteManutenzione() {
+            var zonaSel = (document.getElementById("filtroZona")?.value || "").trim().toLowerCase();
+            var tipoSel = (document.getElementById("filtroTipo")?.value || "").trim().toLowerCase();
+            var kwRaw = (document.getElementById("filtroParoleChiave")?.value || "").trim().toLowerCase();
+            var parole = kwRaw ? kwRaw.split(/\s+/) : [];
+
+            var righe = document.querySelectorAll("#tabellaNoteManutenzione tbody tr.riga-nota-manutenzione");
+            righe.forEach(function (riga) {
+                var rZona = (riga.getAttribute("data-zona") || "").toLowerCase();
+                var rTipo = (riga.getAttribute("data-tipo") || "").toLowerCase();
+                var rTesto = (riga.getAttribute("data-testo") || "").toLowerCase();
+
+                var matchZona = !zonaSel || rZona === zonaSel;
+                var matchTipo = !tipoSel || rTipo === tipoSel;
+                var matchKw = parole.every(function (p) { return rTesto.indexOf(p) !== -1; });
+
+                riga.style.display = (matchZona && matchTipo && matchKw) ? "" : "none";
+            });
+        }
+
+        function resetFiltriNote() {
+            var fz = document.getElementById("filtroZona");
+            var ft = document.getElementById("filtroTipo");
+            var fk = document.getElementById("filtroParoleChiave");
+            if (fz) fz.value = "";
+            if (ft) ft.value = "";
+            if (fk) fk.value = "";
+            filtraNoteManutenzione();
+        }
+
+        function aggiungiZonaAlFiltroSeNuova() {
+            var inputZona = document.getElementById("nota_zona");
+            var selectZona = document.getElementById("filtroZona");
+            if (!inputZona || !selectZona) return;
+            var val = inputZona.value.trim();
+            if (!val) return;
+            var exists = Array.from(selectZona.options).some(function (opt) {
+                return opt.value.toLowerCase() === val.toLowerCase();
+            });
+            if (!exists) {
+                var opt = document.createElement("option");
+                opt.value = val.toLowerCase();
+                opt.textContent = val;
+                selectZona.appendChild(opt);
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", function () {
+            var params = new URLSearchParams(window.location.search);
+            if (params.get("vista") === "note") {
+                mostraVistaAgenda("note");
+            }
+        });
+    </script>
 
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
