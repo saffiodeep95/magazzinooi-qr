@@ -325,6 +325,11 @@ def init_db():
                 data_inizio VARCHAR(50),
                 data_fine VARCHAR(50),
                 completato BOOLEAN DEFAULT FALSE,
+                categoria_voce VARCHAR(30) DEFAULT 'attivita',
+                zona VARCHAR(150),
+                tipo_intervento VARCHAR(60),
+                componenti TEXT,
+                parole_chiave TEXT,
                 creato_il TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -334,6 +339,11 @@ def init_db():
         cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS data_inizio VARCHAR(50);")
         cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS data_fine VARCHAR(50);")
         cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS completato BOOLEAN DEFAULT FALSE;")
+        cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS categoria_voce VARCHAR(30) DEFAULT 'attivita';")
+        cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS zona VARCHAR(150);")
+        cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS tipo_intervento VARCHAR(60);")
+        cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS componenti TEXT;")
+        cur.execute("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS parole_chiave TEXT;")
         cur.execute("ALTER TABLE cambi_serie ADD COLUMN IF NOT EXISTS misura_piastrina_nuova VARCHAR(50);")
         cur.execute("ALTER TABLE cambi_serie ADD COLUMN IF NOT EXISTS diametro_bottiglia VARCHAR(50);")
         cur.execute("ALTER TABLE cambi_serie ADD COLUMN IF NOT EXISTS diametro_bottiglia_nuova VARCHAR(50);")
@@ -984,6 +994,7 @@ def agenda():
     titolo_sezione = titoli_mappa.get(sezione_corrente, "Agenda")
     
     if request.method == "POST":
+        categoria_voce = request.form.get("categoria_voce", "attivita").strip() or "attivita"
         titolo = request.form.get("titolo")
         descrizione = request.form.get("descrizione", "")
         data_scadenza = request.form.get("data_scadenza", "")
@@ -993,17 +1004,30 @@ def agenda():
         nome_azienda = request.form.get("fornitore_input", "")
         utenti_selezionati = request.form.getlist("utenti_visibili[]")
         
+        zona = request.form.get("zona", "").strip()
+        tipo_intervento = request.form.get("tipo_intervento", "").strip()
+        componenti = request.form.get("componenti", "").strip()
+        parole_chiave = request.form.get("parole_chiave", "").strip()
+        
         sezione_form = request.form.get("sezione_target") or sezione_corrente
         utenti_visibili = ", ".join(utenti_selezionati) if utenti_selezionati else ""
         
         if titolo:
             cur.execute("""
-                INSERT INTO agenda (titolo, descrizione, data_scadenza, richiesto_da, data_inizio, data_fine, nome_azienda, utenti_visibili, sezione, creato_da, completato)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE);
-            """, (titolo, descrizione, data_scadenza, richiesto_da, data_inizio, data_fine, nome_azienda, utenti_visibili, sezione_form, username_corrente))
+                INSERT INTO agenda (
+                    titolo, descrizione, data_scadenza, richiesto_da, data_inizio, data_fine,
+                    nome_azienda, utenti_visibili, sezione, creato_da, completato,
+                    categoria_voce, zona, tipo_intervento, componenti, parole_chiave
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE, %s, %s, %s, %s, %s);
+            """, (
+                titolo, descrizione, data_scadenza, richiesto_da, data_inizio, data_fine,
+                nome_azienda, utenti_visibili, sezione_form, username_corrente,
+                categoria_voce, zona, tipo_intervento, componenti, parole_chiave
+            ))
             conn.commit()
             
-            if utenti_selezionati:
+            if categoria_voce == "attivita" and utenti_selezionati:
                 if "Tutti" in utenti_selezionati:
                     cur.execute("SELECT username FROM utenti;")
                     tutti_utenti = cur.fetchall()
@@ -1025,8 +1049,15 @@ def agenda():
                                 link=f"/agenda?sezione={sezione_form}"
                             )
             
-            registra_log(f"Creata attività in {sezione_form}: {titolo}")
-            flash(f"Attività aggiunta con successo in {titoli_mappa.get(sezione_form, 'Agenda')}!", "success")
+            if categoria_voce == "nota_manutenzione":
+                registra_log(f"Registrata nota manutenzione ({tipo_intervento}) in zona '{zona}': {titolo}")
+                flash("Nota / Evento di manutenzione salvato con successo!", "success")
+                cur.close()
+                conn.close()
+                return redirect(url_for('agenda', sezione=sezione_form, stato=filtro_stato, vista='note'))
+            else:
+                registra_log(f"Creata attività in {sezione_form}: {titolo}")
+                flash(f"Attività aggiunta con successo in {titoli_mappa.get(sezione_form, 'Agenda')}!", "success")
             
         cur.close()
         conn.close()
@@ -1048,10 +1079,24 @@ def agenda():
                   AND (utenti_visibili LIKE %s OR utenti_visibili = 'Tutti' OR utenti_visibili = '' OR utenti_visibili IS NULL)
                 ORDER BY data_scadenza ASC NULLS LAST, id DESC;
             """, (sezione_corrente, bool_completato, f"%{username_corrente}%"))
-        attivita = cur.fetchall()
+        righe_sezione = cur.fetchall()
     except Exception:
         cur.execute("SELECT * FROM agenda WHERE sezione = %s AND completato = %s ORDER BY id DESC;", (sezione_corrente, bool_completato))
-        attivita = cur.fetchall()
+        righe_sezione = cur.fetchall()
+
+    attivita = [
+        r for r in righe_sezione
+        if (r.get("categoria_voce") or "attivita") == "attivita"
+    ]
+    note_manutenzione = [
+        r for r in righe_sezione
+        if r.get("categoria_voce") == "nota_manutenzione"
+    ]
+    zone_disponibili = sorted({
+        (n.get("zona") or "").strip()
+        for n in note_manutenzione
+        if (n.get("zona") or "").strip()
+    })
 
     cur.execute("SELECT username FROM utenti ORDER BY username ASC;")
     utenti = cur.fetchall()
@@ -1063,7 +1108,9 @@ def agenda():
     conn.close()
     
     return render_template("agenda.html", 
-                           attivita=attivita, 
+                           attivita=attivita,
+                           note_manutenzione=note_manutenzione,
+                           zone_disponibili=zone_disponibili,
                            utenti=utenti, 
                            fornitori=fornitori, 
                            titolo_sezione=titolo_sezione, 
@@ -1119,12 +1166,35 @@ def modifica_agenda(agenda_id):
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("SELECT sezione FROM agenda WHERE id = %s;", (agenda_id,))
+        cur.execute("SELECT sezione, categoria_voce FROM agenda WHERE id = %s;", (agenda_id,))
         res = cur.fetchone()
         sezione = res['sezione'] if res and 'sezione' in res else 'agenda'
+        cat_voce = (res.get('categoria_voce') if res else None) or request.form.get("categoria_voce") or "attivita"
         
         titolo = request.form.get("titolo")
         descrizione = request.form.get("descrizione", "")
+
+        if cat_voce == "nota_manutenzione":
+            zona = request.form.get("zona", "").strip()
+            tipo_intervento = request.form.get("tipo_intervento", "").strip()
+            componenti = request.form.get("componenti", "").strip()
+            parole_chiave = request.form.get("parole_chiave", "").strip()
+            data_scadenza = request.form.get("data_scadenza", "").strip()
+
+            cur.execute("""
+                UPDATE agenda 
+                SET titolo = %s, descrizione = %s, data_scadenza = %s,
+                    zona = %s, tipo_intervento = %s, componenti = %s, parole_chiave = %s
+                WHERE id = %s;
+            """, (titolo, descrizione, data_scadenza, zona, tipo_intervento, componenti, parole_chiave, agenda_id))
+            conn.commit()
+            cur.close()
+            conn.close()
+
+            registra_log(f"Modificata nota manutenzione ID {agenda_id}: {titolo}")
+            flash("Nota di manutenzione aggiornata con successo!", "success")
+            return redirect(url_for('agenda', sezione=sezione, vista='note'))
+
         richiesto_da = request.form.get("richiesto_da", "").strip()
         data_inizio = request.form.get("data_inizio", "").strip()
         data_fine = request.form.get("data_fine", "").strip()
@@ -2835,7 +2905,6 @@ def scanner_globale():
     if request.method == "POST":
         qr_code = request.form.get("qr_code", "").strip()
         if qr_code:
-            # 1) Se il QR contiene un URL con parametro ubicazione= (es. /qr_scaffale?ubicazione=...)
             if "/qr_scaffale" in qr_code and "ubicazione=" in qr_code:
                 parsed = urlparse(qr_code)
                 ub_list = parse_qs(parsed.query).get("ubicazione", [])
@@ -2844,7 +2913,6 @@ def scanner_globale():
                     if ub_val:
                         return redirect(url_for("qr_scaffale", ubicazione=ub_val))
 
-            # 2) Se il QR ha un prefisso esplicito di ubicazione
             for prefisso in ("UBICAZIONE:", "SCAFFALE:", "POSIZIONE:"):
                 if qr_code.upper().startswith(prefisso):
                     ub_val = qr_code[len(prefisso):].strip()
@@ -2854,14 +2922,12 @@ def scanner_globale():
             conn = get_db_connection()
             cur = conn.cursor()
 
-            # 3) Cerca prima il prodotto per qr_code esatto (o case-insensitive)
             cur.execute("SELECT * FROM prodotti WHERE qr_code = %s;", (qr_code,))
             prodotto = cur.fetchone()
             if not prodotto:
                 cur.execute("SELECT * FROM prodotti WHERE LOWER(TRIM(qr_code)) = LOWER(%s) LIMIT 1;", (qr_code,))
                 prodotto = cur.fetchone()
 
-            # 4) Se non è un qr_code articolo, controlla se corrisponde a una posizione/ubicazione
             ubicazione_match = None
             if not prodotto:
                 cur.execute(
